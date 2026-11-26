@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient, type PostgrestError } from '@supabase/supabase-js';
 import type { Database } from '@/integrations/supabase/types';
 
 // Public, read-only connection. Private operations use the authenticated middleware.
@@ -15,4 +15,18 @@ export function publicStoreClient() {
       return fetch(input, { ...init, headers });
     } },
   });
+}
+
+// The Data API caps each response; stable ranges keep large supplier catalogs complete.
+export async function readAllServices(db: SupabaseClient<Database>, activeOnly = false) {
+  const data: Database['public']['Tables']['services']['Row'][] = [];
+  const pageSize = 1000;
+  for (let offset = 0; ; offset += pageSize) {
+    let query = db.from('services').select('*');
+    if (activeOnly) query = query.eq('active', true);
+    const page = await query.order('created_at').order('id').range(offset, offset + pageSize - 1);
+    if (page.error) return { data, error: page.error };
+    data.push(...page.data);
+    if (page.data.length < pageSize) return { data, error: null as PostgrestError | null };
+  }
 }

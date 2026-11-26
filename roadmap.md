@@ -12,6 +12,6 @@
 - [x] Visual claro igual à foto (fundo branco, catálogo denso com lateral de categorias) e carteira com saldo, recarga via PIX e pagamento com saldo.
 - [x] Responder ao usuário qual é um bom próximo passo após o remix.
 - [x] Sincronizar 294 serviços da GSMServices com cotação e margem; painel admin completo; envio automático de pedidos pagos com saldo.
-- [ ] Envio real à GSMServices: aguarda desligar o modo demonstração (chave PIX real) e crédito na conta GSMServices.
-- [ ] Conectar GSM Global Server com credencial segura e adaptar chamadas à documentação enviada.
-- [ ] Validar consulta de saldo e sincronização do catálogo sem realizar pedidos pagos.
+- [ ] Envio real ao GSM Global Server: aguarda chave PIX real, desligar o modo demonstração e crédito no fornecedor (saldo consultado: US$ 0,00).
+- [x] Conectar GSM Global Server com credencial segura e adaptar chamadas à documentação enviada.
+- [x] Validar consulta de saldo e sincronização do catálogo sem realizar pedidos pagos; 3.677 serviços importados e listagem completa conferida.

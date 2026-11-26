@@ -4,10 +4,10 @@ import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { orderSchema, topupSchema, serviceSchema, settingsSchema, orderStatuses, catalogSettings } from './store';
 
 export const getCatalog = createServerFn({ method: 'GET' }).handler(async () => {
-  const { publicStoreClient } = await import('./store.server');
+  const { publicStoreClient, readAllServices } = await import('./store.server');
   const db = publicStoreClient();
   const [services, settings] = await Promise.all([
-    db.from('services').select('*').eq('active', true).order('created_at'),
+    readAllServices(db, true),
     db.from('store_settings').select('*').eq('id', 1).maybeSingle(),
   ]);
   if (services.error || settings.error) {
@@ -89,8 +89,9 @@ async function requireAdmin(context: { supabase: { rpc: (...a: never[]) => unkno
 export const getAdminData = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   const role = await context.supabase.rpc('has_role', { _user_id: context.userId, _role: 'admin' });
   if (!role.data) return { allowed: false as const, services: [], orders: [], topups: [], customers: [], audit: [], gsm: null };
+  const { readAllServices } = await import('./store.server');
   const [services, orders, topups, customers, audit] = await Promise.all([
-    context.supabase.from('services').select('*').order('category').order('title'),
+    readAllServices(context.supabase),
     context.supabase.from('orders').select('*').order('created_at', { ascending: false }).limit(500),
     context.supabase.from('wallet_topups').select('*').order('created_at', { ascending: false }).limit(200),
     context.supabase.rpc('admin_list_customers'),
@@ -100,7 +101,7 @@ export const getAdminData = createServerFn({ method: 'GET' }).middleware([requir
   let gsm: { credit: number; currency: string } | { error: string } | null = null;
   try { const { getAccountInfo } = await import('./gsm-provider.server'); gsm = await getAccountInfo(); }
   catch (e) { gsm = { error: e instanceof Error ? e.message : 'Indisponível' }; }
-  return { allowed: true as const, services: services.data, orders: orders.data, topups: topups.data, customers: customers.data, audit: audit.data, gsm };
+  return { allowed: true as const, services: services.data.sort((a, b) => a.category.localeCompare(b.category) || a.title.localeCompare(b.title)), orders: orders.data, topups: topups.data, customers: customers.data, audit: audit.data, gsm };
 });
 export const syncGsmServices = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   await requireAdmin(context as never);

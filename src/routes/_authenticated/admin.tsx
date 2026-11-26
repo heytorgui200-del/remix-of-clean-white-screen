@@ -26,7 +26,7 @@ const tabs: { id: Tab; label: string; icon: typeof ClipboardList }[] = [
 ];
 
 export const Route = createFileRoute('/_authenticated/admin')({
-  head: () => pageHead('Painel administrativo', 'Sincronize serviços da GSMServices, ajuste preços, aprove recargas e acompanhe pedidos da QuebrouFRP.'),
+  head: () => pageHead('Painel administrativo', 'Sincronize serviços do GSM Global Server, ajuste preços, aprove recargas e acompanhe pedidos da QuebrouFRP.'),
   loader: ({ context }) => Promise.all([context.queryClient.ensureQueryData(adminQuery), context.queryClient.ensureQueryData(catalogQuery)]),
   component: Admin,
 });
@@ -80,7 +80,7 @@ function Overview({ data, settings, onGo }: { data: AdminData; settings: StoreSe
     { label: 'Lucro estimado no mês', value: money(profit) },
     { label: 'Comprovantes de pedido', value: String(data.orders.filter(o => o.status === 'em_analise').length), go: 'pedidos' },
     { label: 'Recargas a aprovar', value: String(data.topups.filter(t => t.status === 'em_analise').length), go: 'recargas' },
-    { label: 'Saldo na GSMServices', value: gsm && 'credit' in gsm ? `US$ ${gsm.credit.toFixed(2)}` : 'Indisponível', hint: gsm && 'credit' in gsm ? (gsm.credit < 5 ? 'Recarregue para vender' : 'Conectado') : (gsm && 'error' in gsm ? gsm.error : ''), warn: !gsm || !('credit' in gsm) || gsm.credit < 5 },
+    { label: 'Saldo no GSM Global Server', value: gsm && 'credit' in gsm ? `US$ ${gsm.credit.toFixed(2)}` : 'Indisponível', hint: gsm && 'credit' in gsm ? (gsm.credit < 5 ? 'Recarregue para vender' : 'Conectado') : (gsm && 'error' in gsm ? gsm.error : ''), warn: !gsm || !('credit' in gsm) || gsm.credit < 5 },
     { label: 'Serviços na loja', value: String(data.services.filter(s => s.active).length), go: 'servicos', hint: settings.last_sync_at ? `Sincronizado ${new Date(settings.last_sync_at).toLocaleString('pt-BR')}` : 'Nunca sincronizado' },
     { label: 'Clientes', value: String(data.customers.length), go: 'clientes' },
   ];
