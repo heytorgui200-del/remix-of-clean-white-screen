@@ -3,7 +3,7 @@
  * Só roda no servidor; nenhuma credencial é enviada ao navegador.
  * Ações usadas: accountinfo, imeiservicelist, placeimeiorder, getimeiorder.
  */
-import { categorizeService, detectBrand, detectRegion, detectTool, mainCategorySlug, serviceType, type ProviderField } from './gsm-mapping';
+import { categorizeService, inferFields, detectBrand, detectRegion, detectTool, mainCategorySlug, serviceType, type ProviderField } from './gsm-mapping';
 
 type DhruResponse = { SUCCESS?: Array<Record<string, unknown>>; ERROR?: Array<{ MESSAGE?: string; FULL_DESCRIPTION?: string }> };
 
@@ -97,11 +97,10 @@ async function fetchImeiServices(): Promise<SyncItem[]> {
       const title = clean(s['SERVICENAME']).slice(0, 120);
       const cost = Number(s['CREDIT']);
       if (!s['SERVICEID'] || title.length < 3 || !Number.isFinite(cost) || cost <= 0) continue;
-      const fields: ProviderField[] = [];
-      if (type === 'IMEI') {
-        const custom = s['CUSTOM'] as { customname?: string; regex?: string } | undefined;
-        fields.push({ key: 'IMEI', label: clean(custom?.customname) || 'IMEI', required: true, ...(custom?.regex ? { pattern: custom.regex } : {}) });
-      }
+      const custom = s['CUSTOM'] as { customname?: string; regex?: string } | undefined;
+      const fields: ProviderField[] = custom?.customname
+        ? [{ key: 'IMEI', label: clean(custom.customname), required: true, ...(custom.regex ? { pattern: custom.regex } : {}) }]
+        : inferFields(title, groupName, type);
       for (const cf of (s['Requires.Custom'] as Array<{ fieldname?: string; description?: string; required?: string }> | undefined) ?? []) {
         if (!cf.fieldname) continue;
         fields.push({ key: `custom:${cf.fieldname}`, label: clean(cf.description) || cf.fieldname.replace(/_/g, ' '), required: cf.required === 'on' });

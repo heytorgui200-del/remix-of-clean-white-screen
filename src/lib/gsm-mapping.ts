@@ -87,3 +87,22 @@ export function detectRegion(title: string, group = '') {
   if (/china|japan|korea|india|asia|vietnam|thailand|philippines/.test(t)) return 'Ásia';
   return 'Global';
 }
+
+/**
+ * O fornecedor não informa quais dados cada serviço pede, então deduzimos pelo nome:
+ * aluguel entrega login (só contato), créditos/ativação pedem a conta da ferramenta,
+ * e só serviços de aparelho pedem IMEI / série / ECID. Tudo vai no parâmetro IMEI do placeimeiorder.
+ */
+export function inferFields(title: string, group = '', type = 'IMEI'): ProviderField[] {
+  const t = `${title} ${group}`.toLowerCase();
+  const main = mainCategorySlug(title, group, type);
+  if (main === 'aluguel-ferramentas') {
+    if (/\b(login|envio|send|delivery|direct source)\b/.test(t) || !/\b(your|seu|sua) (account|user|email)\b/.test(t))
+      return [{ key: 'IMEI', label: 'Seu e-mail ou WhatsApp para receber o acesso', required: true }];
+    return [{ key: 'IMEI', label: 'Usuário ou e-mail da sua conta na ferramenta', required: true }];
+  }
+  if (main === 'creditos-ferramentas') return [{ key: 'IMEI', label: 'Usuário ou e-mail da sua conta na ferramenta', required: true }];
+  if (/\becid\b/.test(t)) return [{ key: 'IMEI', label: 'ECID do aparelho', required: true }];
+  if (/\b(serial|sn|s\/n)\b/.test(t)) return [{ key: 'IMEI', label: 'IMEI ou número de série', required: true }];
+  return [{ key: 'IMEI', label: 'IMEI (15 dígitos — disque *#06#)', required: true, pattern: '^\\d{15}$' }];
+}
