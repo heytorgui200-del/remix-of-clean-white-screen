@@ -4,6 +4,14 @@ import type { Tables } from '@/integrations/supabase/types';
 export type Service = Tables<'services'>;
 export type Order = Tables<'orders'>;
 export type StoreSettings = Tables<'store_settings'>;
+// Empty remixes can omit the singleton row; never enable real payments by default.
+export function catalogSettings(settings: StoreSettings | null): StoreSettings {
+  return settings ?? {
+    id: 1, pix_key: 'CHAVE-PIX-TESTE', pix_recipient: 'QuebrouFRP (teste)',
+    whatsapp: '', telegram: '', demo_mode: true, usd_rate: 6,
+    default_margin_pct: 25, last_sync_at: null,
+  };
+}
 export type Wallet = Tables<'wallets'>;
 export type WalletTopup = Tables<'wallet_topups'>;
 export type WalletTransaction = Tables<'wallet_transactions'>;

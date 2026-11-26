@@ -1,17 +1,20 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
-import { orderSchema, topupSchema, serviceSchema, settingsSchema, orderStatuses } from './store';
+import { orderSchema, topupSchema, serviceSchema, settingsSchema, orderStatuses, catalogSettings } from './store';
 
 export const getCatalog = createServerFn({ method: 'GET' }).handler(async () => {
   const { publicStoreClient } = await import('./store.server');
   const db = publicStoreClient();
   const [services, settings] = await Promise.all([
     db.from('services').select('*').eq('active', true).order('created_at'),
-    db.from('store_settings').select('*').eq('id', 1).single(),
+    db.from('store_settings').select('*').eq('id', 1).maybeSingle(),
   ]);
-  if (services.error || settings.error) throw new Error('Não foi possível carregar o catálogo. Tente novamente.');
-  return { services: services.data, settings: settings.data };
+  if (services.error || settings.error) {
+    console.error('Catalog read failed', { services: services.error, settings: settings.error });
+    throw new Error('Não foi possível carregar o catálogo. Tente novamente.');
+  }
+  return { services: services.data, settings: catalogSettings(settings.data) };
 });
 export const placeOrder = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => orderSchema.parse(input)).handler(async ({ data, context }) => {

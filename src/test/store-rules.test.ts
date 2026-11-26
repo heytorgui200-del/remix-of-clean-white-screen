@@ -3,13 +3,25 @@ import { createRouter } from "@tanstack/react-router";
 import { describe, expect, it } from "vitest";
 
 import { routeTree } from "@/routeTree.gen";
-import { canSubmitReceipt, whatsappUrl, telegramUrl } from "@/lib/store";
+import { canSubmitReceipt, whatsappUrl, telegramUrl, catalogSettings } from "@/lib/store";
 
 const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
 
 // Regras que o dono da loja definiu: comprovante só entra enquanto o pedido espera
 // pagamento, e nenhum link de suporte aparece com os contatos de demonstração vazios.
 describe("Regras da loja", () => {
+  it("mantém o catálogo em modo teste quando um remix não tem configurações", () => {
+    const settings = catalogSettings(null);
+    expect(settings.demo_mode).toBe(true);
+    expect(settings.pix_key).toBe('CHAVE-PIX-TESTE');
+    expect(settings.usd_rate).toBe(6);
+    expect(settings.default_margin_pct).toBe(25);
+  });
+
+  it("preserva as configurações existentes em vez de substituir pelo padrão", () => {
+    const saved = { ...catalogSettings(null), pix_key: 'saved-key', demo_mode: false };
+    expect(catalogSettings(saved)).toBe(saved);
+  });
   it("aceita comprovante apenas enquanto o pedido aguarda pagamento", () => {
     expect(canSubmitReceipt({ status: "aguardando_pagamento" })).toBe(true);
     expect(canSubmitReceipt({ status: "em_analise" })).toBe(false);

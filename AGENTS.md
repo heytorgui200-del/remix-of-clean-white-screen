@@ -30,6 +30,7 @@ use the editor.
 <!-- LOVABLE:END -->
 ## Application architecture
 - Keep public catalog reads in a public server function and authenticated order/admin operations behind generated auth middleware; this prevents private data from leaking during SSR.
+- Treat missing catalog settings as a safe demo-mode default without writing during reads; empty remixes must render while genuine query errors remain visible in server logs.
 - Use the database order RPC to snapshot service price and delivery time atomically; client-supplied amounts are never trusted.
 - Keep role membership in the protected role table and verify it on every administrative mutation; no browser value grants administrator access.
 - Store receipts in a private bucket with owner/admin policies and link them through an authenticated RPC; payment evidence must not be public.
