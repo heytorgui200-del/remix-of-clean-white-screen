@@ -132,6 +132,7 @@ export const updateServices = createServerFn({ method: 'POST' }).middleware([req
       margin_pct: z.number().min(-50).max(1000).nullable().optional(), manual_price_cents: z.number().int().min(100).max(10000000).nullable().optional(),
       required_fields: z.array(z.object({ key: z.string().trim().min(1).max(60), label: z.string().trim().min(1).max(80), required: z.boolean() })).max(10).optional(),
       is_new: z.boolean().optional(),
+      service_type: z.string().trim().min(2).max(30).optional(), region: z.string().trim().min(2).max(30).optional(), subcategory: z.string().trim().max(60).optional(),
     }),
   }).parse(input)).handler(async ({ data, context }) => {
     await requireAdmin(context as never);
@@ -142,6 +143,7 @@ export const updateServices = createServerFn({ method: 'POST' }).middleware([req
     if (patch.description !== undefined) locks.push('description');
     if (patch.active !== undefined) { locks.push('active'); values.is_new = false; }
     if (patch.required_fields !== undefined) locks.push('required_fields');
+    for (const k of ['service_type', 'region', 'subcategory'] as const) if (patch[k] !== undefined) locks.push(k);
     if (patch.category_id !== undefined) {
       const cat = await context.supabase.from('categories').select('name').eq('id', patch.category_id).single();
       if (cat.error) throw new Error('Categoria não encontrada.');

@@ -114,3 +114,17 @@ describe('fase 1: categorias e preço', () => {
     expect(roundCents(7512, 'none')).toBe(7512);
   });
 });
+
+import { detectRegion, detectTool, mainCategorySlug } from '@/lib/gsm-mapping';
+describe('taxonomia de 3 categorias', () => {
+  it('separa aluguel, créditos e IMEI', () => {
+    expect(mainCategorySlug('Rent Octoplus Samsung (Rental Time: 1 Hour)', '', 'IMEI')).toBe('aluguel-ferramentas');
+    expect(mainCategorySlug('Alien Tool 3 Months Activation', '', 'SERVER')).toBe('creditos-ferramentas');
+    expect(mainCategorySlug('Samsung FRP Remove', 'Samsung', 'IMEI')).toBe('servicos-imei');
+  });
+  it('subcategoria de ferramenta e região Brasil', () => {
+    expect(detectTool('Rent Octoplus Samsung')).toBe('Octoplus');
+    expect(detectRegion('Motorola Claro Brasil Unlock')).toBe('Brasil');
+    expect(detectRegion('Canada Bell iPhone Unlock')).toBe('Canadá');
+  });
+});

@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { StoreShell } from '@/components/store/shell';
 import { adminQuery, catalogQuery } from '@/lib/store.queries';
 import { updateServices, translateServices, saveCategory, updateOrderStatus, saveSettings, reviewTopup, syncGsmServices, recalcPrices, adjustBalance, setCustomerBlocked, refundOrder, resendOrder, refreshOrderStatus } from '@/lib/store.functions';
+import { serviceTypes, regions } from '@/lib/gsm-mapping';
 import { topupStatusLabels, money, pageHead, statusLabels, orderStatuses, type WalletTopup, type Order, type Service, type StoreSettings } from '@/lib/store';
 import { supabase } from '@/integrations/supabase/client';
 
@@ -193,7 +194,7 @@ function CustomerRow({ customer }: { customer: Customer }) {
 type Category = AdminData['categories'][number];
 type SyncRun = AdminData['syncRuns'][number];
 type Field = { key: string; label: string; required: boolean };
-type ServicePatch = { title?: string; description?: string; category_id?: string; active?: boolean; featured?: boolean; margin_pct?: number | null; manual_price_cents?: number | null; required_fields?: Field[]; is_new?: boolean };
+type ServicePatch = { title?: string; description?: string; category_id?: string; active?: boolean; featured?: boolean; margin_pct?: number | null; manual_price_cents?: number | null; required_fields?: Field[]; is_new?: boolean; service_type?: string; region?: string; subcategory?: string };
 
 function useUpdate() {
   const update = useServerFn(updateServices);
@@ -256,7 +257,7 @@ function ServicesPanel({ services, settings, categories, runs }: { services: Ser
   const list = useMemo(() => services.filter(s =>
     (!cat || s.category_id === cat) &&
     (status === 'todos' || (status === 'ativos' && s.active) || (status === 'inativos' && !s.active) || (status === 'novos' && s.is_new) || (status === 'sem-traducao' && !s.translated_at)) &&
-    (!term || `${s.title} ${s.original_title ?? ''} ${s.group_name} ${s.brand} ${s.provider_service_id ?? ''}`.toLowerCase().includes(term))), [services, cat, status, term]);
+    (!term || `${s.title} ${s.original_title ?? ''} ${s.subcategory} ${s.region} ${s.group_name} ${s.brand} ${s.provider_service_id ?? ''}`.toLowerCase().includes(term))), [services, cat, status, term]);
   const shown = list.slice(0, limit);
   const ids = [...selected];
   async function run(fn: () => Promise<unknown>, ok: string) {
@@ -280,16 +281,20 @@ function ServicesPanel({ services, settings, categories, runs }: { services: Ser
       <Button size="sm" variant="outline" disabled={busy} onClick={() => void run(() => update(ids, { active: false }), 'Desativados.')}>Desativar</Button>
       <Button size="sm" variant="outline" disabled={busy} onClick={() => void run(() => update(ids, { is_new: false }), 'Marcados como revisados.')}>Marcar revisado</Button>
       <select aria-label="Mover para categoria" className="text-xs w-auto" value="" onChange={e => { const v = e.target.value; if (v) void run(() => update(ids, { category_id: v }), 'Categoria alterada.'); }}><option value="">Mover para…</option>{categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+      <select aria-label="Definir região" className="text-xs w-auto" value="" onChange={e => { const v = e.target.value; if (v) void run(() => update(ids, { region: v }), 'Região alterada.'); }}><option value="">Região…</option>{regions.map(r => <option key={r} value={r}>{r}</option>)}</select>
       <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>Limpar</Button>
     </div>}
     {message && <p className="info-note mb-3 text-xs">{message}</p>}
     <div className="overflow-x-auto"><table className="admin-table w-full text-xs">
-      <thead><tr><th><input type="checkbox" aria-label="Selecionar todos os exibidos" checked={shown.length > 0 && shown.every(s => selected.has(s.id))} onChange={e => setSelected(e.target.checked ? new Set([...selected, ...shown.map(s => s.id)]) : new Set())} /></th><th className="text-left">Título</th><th className="text-left">Categoria</th><th>Margem %</th><th>Custo</th><th>Preço</th><th>Ativo</th><th></th></tr></thead>
+      <thead><tr><th><input type="checkbox" aria-label="Selecionar todos os exibidos" checked={shown.length > 0 && shown.every(s => selected.has(s.id))} onChange={e => setSelected(e.target.checked ? new Set([...selected, ...shown.map(s => s.id)]) : new Set())} /></th><th className="text-left">Título</th><th className="text-left">Categoria / subcategoria</th><th>Tipo</th><th>Região</th><th>Margem %</th><th>Custo</th><th>Preço</th><th>Ativo</th><th></th></tr></thead>
       <tbody>{shown.map(s => <tr key={s.id} data-inactive={!s.active}>
         <td><input type="checkbox" aria-label={`Selecionar ${s.title}`} checked={selected.has(s.id)} onChange={() => toggle(s.id)} /></td>
         <td className="min-w-[260px]"><input key={s.title} defaultValue={s.title} aria-label="Título" className="text-xs w-full" onBlur={e => { const v = e.target.value.trim(); if (v !== s.title && v.length >= 3) void run(() => update([s.id], { title: v }), 'Título salvo.'); }} />
           <span className="block text-[10px] text-muted-foreground truncate max-w-[360px]" title={s.original_title ?? ''}>{s.is_new && <b className="text-primary">NOVO · </b>}{s.provider_type === 'SERVER' ? 'Servidor' : 'IMEI'} · {s.original_title}</span></td>
-        <td><select aria-label="Categoria" className="text-xs w-auto" value={s.category_id ?? ''} onChange={e => void run(() => update([s.id], { category_id: e.target.value }), 'Categoria salva.')}>{categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></td>
+        <td><select aria-label="Categoria" className="text-xs w-auto" value={s.category_id ?? ''} onChange={e => void run(() => update([s.id], { category_id: e.target.value }), 'Categoria salva.')}>{categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+          <input key={s.subcategory} defaultValue={s.subcategory} aria-label="Subcategoria" placeholder="Ferramenta ou marca" className="text-xs w-full mt-1" onBlur={e => { const v = e.target.value.trim(); if (v !== s.subcategory) void run(() => update([s.id], { subcategory: v }), 'Subcategoria salva.'); }} /></td>
+        <td><select aria-label="Tipo" className="text-xs w-auto" value={s.service_type} onChange={e => void run(() => update([s.id], { service_type: e.target.value }), 'Tipo salvo.')}>{Object.entries(serviceTypes).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></td>
+        <td><select aria-label="Região" className="text-xs w-auto" value={s.region} onChange={e => void run(() => update([s.id], { region: e.target.value }), 'Região salva.')}>{regions.map(r => <option key={r} value={r}>{r}</option>)}</select></td>
         <td><input key={String(s.margin_pct)} type="number" step="0.5" aria-label="Margem" placeholder="padrão" className="text-xs w-20" defaultValue={s.margin_pct ?? ''} onBlur={e => { const raw = e.target.value.trim(); const v = raw === '' ? null : Number(raw); if (v !== (s.margin_pct === null ? null : Number(s.margin_pct))) void run(() => update([s.id], { margin_pct: v }), 'Margem salva.'); }} /></td>
         <td className="text-center whitespace-nowrap">{s.cost_usd !== null ? `US$ ${Number(s.cost_usd).toFixed(2)}` : '—'}</td>
         <td className="text-center font-bold whitespace-nowrap">{money(s.price_cents)}{s.manual_price_cents !== null && <span className="block text-[10px] font-normal">manual</span>}</td>

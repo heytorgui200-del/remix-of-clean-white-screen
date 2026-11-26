@@ -5,17 +5,18 @@ import { ShoppingCart, Search, LayoutGrid, List, X, ChevronRight, Smartphone, Un
 import { Button } from '@/components/ui/button';
 import { StoreShell } from '@/components/store/shell';
 import { catalogQuery } from '@/lib/store.queries';
+import { serviceTypes, regions } from '@/lib/gsm-mapping';
 import { filterServices, money, pageHead, serviceMonogram, type Service } from '@/lib/store';
 import { OrderDialog } from '@/components/store/order-dialog';
 
-type StoreSearch = { category?: string; service?: string; q?: string; brand?: string };
-const groupIcons: Record<string, typeof Smartphone> = { FRP: Smartphone, Desbloqueio: UnlockKeyhole, Aluguel: Clock3, 'Licenças': KeyRound, Consultas: SearchCheck };
-const tones: Record<string, string> = { FRP: 'tone-blue', Desbloqueio: 'tone-slate', Aluguel: 'tone-amber', 'Licenças': 'tone-green', Consultas: 'tone-blue' };
+type StoreSearch = { category?: string; service?: string; q?: string; brand?: string; tipo?: string; regiao?: string };
+const groupIcons: Record<string, typeof Smartphone> = { 'Aluguel de ferramentas': Clock3, 'Créditos de ferramentas': KeyRound, 'Serviços IMEI': Smartphone, FRP: Smartphone, Desbloqueio: UnlockKeyhole, Aluguel: Clock3, 'Licenças': KeyRound, Consultas: SearchCheck };
+const tones: Record<string, string> = { 'Aluguel de ferramentas': 'tone-amber', 'Créditos de ferramentas': 'tone-green', 'Serviços IMEI': 'tone-blue', FRP: 'tone-blue', Desbloqueio: 'tone-slate', Aluguel: 'tone-amber', 'Licenças': 'tone-green', Consultas: 'tone-blue' };
 
 export const Route = createFileRoute('/')({
   validateSearch: (input: Record<string, unknown>): StoreSearch => {
     const out: StoreSearch = {};
-    for (const key of ['category', 'service', 'q', 'brand'] as const) { const v = input[key]; if (typeof v === 'string' && v) out[key] = v; }
+    for (const key of ['category', 'service', 'q', 'brand', 'tipo', 'regiao'] as const) { const v = input[key]; if (typeof v === 'string' && v) out[key] = v; }
     return out;
   },
   head: () => pageHead('Remoção FRP, desbloqueio MDM e serviços GSM', 'Milhares de serviços GSM: remoção FRP, desbloqueio MDM e Mi Account, aluguel de ferramentas, licenças e consultas IMEI. Pague com PIX ou saldo e receba rápido.'),
@@ -30,6 +31,8 @@ function StoreHome() {
   const navigate = Route.useNavigate();
   const category = categories.some(c => c === search.category) ? search.category || 'Todos' : 'Todos';
   const brand = search.brand ?? '';
+  const tipo = search.tipo ?? '';
+  const regiao = search.regiao ?? '';
   const [query, setQuery] = useState(search.q ?? '');
   const [sort, setSort] = useState('featured');
   const [view, setView] = useState<'grid' | 'list'>('grid');
@@ -40,17 +43,19 @@ function StoreHome() {
   // Agrupa marcas por categoria para a lateral, com a contagem de serviços.
   const groups = useMemo(() => categories.filter(c => c !== 'Todos').map(c => {
     const counts = new Map<string, number>();
-    services.filter(s => s.category === c).forEach(s => counts.set(s.brand, (counts.get(s.brand) ?? 0) + 1));
+    services.filter(s => s.category === c).forEach(s => { const k = s.subcategory || s.brand; counts.set(k, (counts.get(k) ?? 0) + 1); });
     return { category: c, brands: [...counts.entries()].sort((a, b) => b[1] - a[1]) };
   }).filter(g => g.brands.length), [services, categories]);
 
-  const list = filterServices(services, category, query, brand).sort((a, b) =>
-    sort === 'price-asc' ? a.price_cents - b.price_cents : sort === 'price-desc' ? b.price_cents - a.price_cents : Number(b.featured) - Number(a.featured));
+  // Brasil sempre primeiro; depois a ordenação escolhida.
+  const list = filterServices(services, category, query, brand).filter(s => (!tipo || s.service_type === tipo) && (!regiao || s.region === regiao)).sort((a, b) =>
+    Number(b.region === 'Brasil') - Number(a.region === 'Brasil') || (sort === 'price-asc' ? a.price_cents - b.price_cents : sort === 'price-desc' ? b.price_cents - a.price_cents : Number(b.featured) - Number(a.featured)));
   const topBrands = useMemo(() => { const m = new Map<string, number>(); services.forEach(s => { if (s.brand !== 'Multimarcas') m.set(s.brand, (m.get(s.brand) ?? 0) + 1); }); return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 14).map(([b]) => b); }, [services]);
   const shown = list.slice(0, limit);
   const selected = services.find(s => s.id === search.service);
   const setFilter = (next: StoreSearch) => void navigate({ search: next });
-  const hasFilters = category !== 'Todos' || brand || query;
+  const hasFilters = category !== 'Todos' || brand || query || tipo || regiao;
+  const keep = { ...(tipo ? { tipo } : {}), ...(regiao ? { regiao } : {}) };
 
   return <StoreShell>
     <section className="site-container store-top">
@@ -61,8 +66,8 @@ function StoreHome() {
           <h2 className="sidebar-heading">Categorias</h2>
           <button type="button" className="sidebar-all" data-active={category === 'Todos' && !brand} onClick={() => setFilter({})}><span className="flex items-center gap-2"><LayoutGrid size={15} />Todas</span><span className="sidebar-count">{services.length}</span></button>
           {groups.map(g => { const Icon = groupIcons[g.category] ?? Smartphone; return <div className="sidebar-group" key={g.category}>
-            <button type="button" className="sidebar-group-title" onClick={() => setFilter({ category: g.category })}><Icon size={13} />{g.category}</button>
-            {g.brands.map(([b, n]) => <button type="button" key={b} className="sidebar-item" data-active={category === g.category && brand === b} onClick={() => setFilter({ category: g.category, brand: b })}><span>{b}</span><span className="sidebar-count">{n}</span></button>)}
+            <button type="button" className="sidebar-group-title" onClick={() => setFilter({ ...keep, category: g.category })}><Icon size={13} />{g.category}</button>
+            {g.brands.map(([b, n]) => <button type="button" key={b} className="sidebar-item" data-active={category === g.category && brand === b} onClick={() => setFilter({ ...keep, category: g.category, brand: b })}><span>{b}</span><span className="sidebar-count">{n}</span></button>)}
           </div>; })}
         </aside>
 
@@ -76,6 +81,8 @@ function StoreHome() {
             <div className="filter-bar-left"><strong>Loja</strong><span className="text-xs text-muted-foreground">({list.length} resultados)</span></div>
             <div className="filter-bar-right">
               <div className="segment-tabs">{categories.map(c => <button type="button" key={c} className="segment-tab" data-active={category === c} onClick={() => setFilter(c === 'Todos' ? {} : { category: c })}>{c}</button>)}</div>
+              <select aria-label="Tipo de serviço" value={tipo} onChange={e => { const { service: _s, tipo: _t, ...rest } = search; setFilter({ ...rest, ...(e.target.value ? { tipo: e.target.value } : {}) }); }} className="text-xs w-auto py-2"><option value="">Todos os tipos</option>{Object.entries(serviceTypes).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+              <select aria-label="Região" value={regiao} onChange={e => { const { service: _s, regiao: _r, ...rest } = search; setFilter({ ...rest, ...(e.target.value ? { regiao: e.target.value } : {}) }); }} className="text-xs w-auto py-2"><option value="">Todas as regiões</option>{regions.map(r => <option key={r} value={r}>{r}</option>)}</select>
               <select aria-label="Ordenar serviços" value={sort} onChange={e => setSort(e.target.value)} className="text-xs w-auto py-2"><option value="featured">Recomendados</option><option value="price-asc">Menor preço</option><option value="price-desc">Maior preço</option></select>
               <div className="view-toggle"><button type="button" aria-label="Grade" data-active={view === 'grid'} onClick={() => setView('grid')}><LayoutGrid size={15} /></button><button type="button" aria-label="Lista" data-active={view === 'list'} onClick={() => setView('list')}><List size={15} /></button></div>
             </div>
@@ -84,6 +91,8 @@ function StoreHome() {
             {category !== 'Todos' && <span className="filter-chip">{category}</span>}
             {brand && <span className="filter-chip">{brand}</span>}
             {query && <span className="filter-chip">“{query}”</span>}
+            {tipo && <span className="filter-chip">{serviceTypes[tipo] ?? tipo}</span>}
+            {regiao && <span className="filter-chip">{regiao}</span>}
             <button type="button" className="filter-chip clear" onClick={() => { setQuery(''); setFilter({}); }}><X size={12} />Remover filtros</button>
           </div>}
 
@@ -104,9 +113,9 @@ function CatalogCard({ service, onOpen }: { service: Service; onOpen: () => void
   return <button type="button" className="catalog-card" onClick={onOpen} aria-label={`${service.title} — ${money(service.price_cents)}`}>
     <span className={`catalog-thumb ${tones[service.category] ?? ''}`}><span className="catalog-monogram">{serviceMonogram(service.title, service.brand)}</span><span className="catalog-thumb-tag">{service.category}</span></span>
     <span className="catalog-card-body">
-      <span className="catalog-card-group">{service.group_name || service.brand}</span>
+      <span className="catalog-card-group">{service.subcategory || service.group_name || service.brand}</span>
       <span className="catalog-card-title">{service.title}{service.featured && <BadgeCheck size={14} className="catalog-verified" />}</span>
-      <span className="catalog-card-meta"><Clock3 size={11} />{service.delivery_time}</span>
+      <span className="catalog-card-meta"><Clock3 size={11} />{service.delivery_time}{service.region === 'Brasil' && <span className="category-label">Brasil</span>}</span>
       <span className="catalog-card-foot"><span className="catalog-card-price">{money(service.price_cents)}</span><span className="cart-btn" aria-hidden><ShoppingCart size={15} /></span></span>
     </span>
   </button>;

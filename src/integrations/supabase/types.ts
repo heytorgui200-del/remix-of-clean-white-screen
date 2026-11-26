@@ -204,7 +204,10 @@ export type Database = {
           price_cents: number
           provider_service_id: string | null
           provider_type: string | null
+          region: string
           required_fields: Json
+          service_type: string
+          subcategory: string
           synced_at: string | null
           title: string
           translated_at: string | null
@@ -232,7 +235,10 @@ export type Database = {
           price_cents: number
           provider_service_id?: string | null
           provider_type?: string | null
+          region?: string
           required_fields?: Json
+          service_type?: string
+          subcategory?: string
           synced_at?: string | null
           title: string
           translated_at?: string | null
@@ -260,7 +266,10 @@ export type Database = {
           price_cents?: number
           provider_service_id?: string | null
           provider_type?: string | null
+          region?: string
           required_fields?: Json
+          service_type?: string
+          subcategory?: string
           synced_at?: string | null
           title?: string
           translated_at?: string | null

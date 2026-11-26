@@ -32,7 +32,7 @@ const categoryRules: Array<[string, RegExp]> = [
   ['mdm', /\bmdm\b|payjoy|paylock|it admin|it-admin|kiosk|tecno lock|lock (app|finance)/],
   ['frp', /\bfrp\b|google lock|google account|cuenta google/],
   ['consulta', /check|info|consulta|blacklist|\bgsx\b|verify|warranty|imei status|carrier lookup/],
-  ['carrier', /network|carrier|operadora|sim lock|simlock|t-mobile|at&t|verizon|sprint|vodafone|unlock code|nck/],
+  ['carrier', /network|carrier|operadora|\b(tim|claro|telcel|movistar|entel|personal)\b|sim lock|simlock|t-mobile|at&t|verizon|sprint|vodafone|unlock code|nck/],
   ['creditos', /credit|credits|activation|activate|license|licen|renew|subscription|\btool\b|dongle|box|account/],
 ];
 export function categorySlug(title: string, group = '') {
@@ -49,4 +49,41 @@ export function roundCents(cents: number, mode: string) {
 export function effectivePriceCents(o: { cost: number; manual: number | null; serviceMargin: number | null; categoryMargin: number | null; rate: number; defaultMargin: number; rounding: string }) {
   if (o.manual !== null) return o.manual;
   return roundCents(priceCents(o.cost, o.rate, o.serviceMargin ?? o.categoryMargin ?? o.defaultMargin), o.rounding);
+}
+
+// ---- Taxonomia: 3 categorias, subcategoria por ferramenta/marca, tipo e região como filtros ----
+export const serviceTypes: Record<string, string> = {
+  frp: 'FRP', mdm: 'MDM', icloud: 'iCloud / ECID', xiaomi: 'Conta Mi', 'samsung-kg': 'Samsung KG', carrier: 'Operadora', consulta: 'Consulta IMEI', outros: 'Outros',
+};
+export const regions = ['Brasil', 'América Latina', 'EUA', 'Canadá', 'Europa', 'Ásia', 'Global'] as const;
+
+const tools = ['Octoplus', 'Pandora', 'Chimera', 'UnlockTool', 'Unlock Tool', 'TSM', 'Alien', 'Moto M', 'FRP Boss', 'Fire', 'KRDT', 'Tojo', 'Apizu', 'Nice Unlocker', 'Sigma', 'EFT', 'HSPro', 'Scorpion', 'CellTool', 'Z3X', 'Griffin', 'DFT', 'Hydra', 'Cheetah', 'Borneo', 'Infinity', 'Miracle', 'NCK', 'UMT', 'Avengers', 'Halabtech', 'SamFw', 'Mobiledit', 'UK-Tools', 'GSM Theme', 'GSMPay', 'E-GSM', 'AnonySHU', 'Medusa', 'Easy JTAG', 'Xiaomi Tool', 'MDM Fix', 'Android Multi Tool', 'TFM', 'Global Unlocker', 'iRemoval', 'Checkm8', 'LPRO', 'Unlock Pro', 'SamKey', 'Phoenix', 'Dragon', 'ATF', 'Vivo Tool', 'Oppo Tool', 'Realme Tool'];
+export function detectTool(title: string, group = '') {
+  const t = `${title} ${group}`.toLowerCase().replace(/[^a-z0-9 -]/g, ' ');
+  const found = tools.find(name => new RegExp(`\\b${name.toLowerCase()}\\b`).test(t));
+  if (found) return found === 'Unlock Tool' ? 'UnlockTool' : found;
+  const g = group.replace(/\b(rent|rental|credits?|activation|access|tool)\b/gi, '').trim();
+  return g.length >= 3 && !/service|api|renta|tools|digital|server|login|\[|\{/i.test(g) ? g.slice(0, 40) : 'Outras ferramentas';
+}
+
+/** Categoria principal (slug): aluguel, créditos/ativação de ferramenta ou serviço por IMEI. */
+export function mainCategorySlug(title: string, group: string, type: string) {
+  const t = `${title} ${group}`.toLowerCase();
+  if (/\b(rent|rental|aluguel|alquiler|renta)\b|\b(access|acesso)\b.*\b\d+\s*(h|hr|hrs|hours?|horas?)\b/.test(t)) return 'aluguel-ferramentas';
+  if (type === 'SERVER' || /\b(credits?|activation|activate|license|licen[cs]a|renew|subscription|dongle)\b/.test(t)) return 'creditos-ferramentas';
+  return 'servicos-imei';
+}
+export function serviceType(title: string, group = '') {
+  const slug = categorySlug(title, group);
+  return slug in serviceTypes ? slug : 'outros';
+}
+export function detectRegion(title: string, group = '') {
+  const t = ` ${title} ${group} `.toLowerCase();
+  if (/brasil|brazil|\bbr\b|claro br|vivo br|tim br|\boi\b/.test(t)) return 'Brasil';
+  if (/mexico|méxico|telcel|latam|latin|argentina|colombia|peru|chile|ecuador|movistar|bolivia|uruguay|paraguay/.test(t)) return 'América Latina';
+  if (/canada|bell|rogers|telus|fido/.test(t)) return 'Canadá';
+  if (/\busa\b|\bus\b|t-mobile|at&t|\batt\b|verizon|sprint|cricket|metro ?pcs|tracfone|boost/.test(t)) return 'EUA';
+  if (/\buk\b|europe|vodafone|\bee\b|\bo2\b|france|spain|germany|italy|orange|three/.test(t)) return 'Europa';
+  if (/china|japan|korea|india|asia|vietnam|thailand|philippines/.test(t)) return 'Ásia';
+  return 'Global';
 }

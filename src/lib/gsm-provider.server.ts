@@ -3,7 +3,7 @@
  * Só roda no servidor; nenhuma credencial é enviada ao navegador.
  * Ações usadas: accountinfo, imeiservicelist, placeimeiorder, getimeiorder.
  */
-import { categorizeService, categorySlug, detectBrand, type ProviderField } from './gsm-mapping';
+import { categorizeService, detectBrand, detectRegion, detectTool, mainCategorySlug, serviceType, type ProviderField } from './gsm-mapping';
 
 type DhruResponse = { SUCCESS?: Array<Record<string, unknown>>; ERROR?: Array<{ MESSAGE?: string; FULL_DESCRIPTION?: string }> };
 
@@ -52,7 +52,7 @@ const clean = (s: unknown) => String(s ?? '').replace(/<[^>]*>/g, ' ').replace(/
 export type SyncItem = {
   provider_service_id: string; title: string; description: string; category: string; brand: string;
   group_name: string; delivery_time: string; cost_usd: number; required_fields: ProviderField[]; provider_type: string;
-  category_slug: string; min_qty: number | null; max_qty: number | null;
+  category_slug: string; subcategory: string; service_type: string; region: string; min_qty: number | null; max_qty: number | null;
 };
 
 export async function fetchServiceList(): Promise<SyncItem[]> {
@@ -75,7 +75,8 @@ async function fetchServerServices(): Promise<SyncItem[]> {
     if (String(s['QNT']) === '1') fields.push({ key: 'QNT', label: `Quantidade${minQ || maxQ ? ` (${minQ ?? 1} a ${maxQ ?? '∞'})` : ''}`, required: true, pattern: '^\\d+$' });
     items.push({
       provider_service_id: `srv-${s['SERVICEID']}`, title, description: clean(s['INFO']).slice(0, 1500),
-      category: categorizeService(title, '', 'SERVER'), category_slug: categorySlug(title), brand: detectBrand(title, ''),
+      category: categorizeService(title, '', 'SERVER'), category_slug: mainCategorySlug(title, '', 'SERVER'), brand: detectBrand(title, ''),
+      subcategory: detectTool(title), service_type: serviceType(title), region: detectRegion(title),
       group_name: 'Servidor', delivery_time: 'Consultar', cost_usd: cost, required_fields: fields, provider_type: 'SERVER',
       min_qty: minQ, max_qty: maxQ,
     });
@@ -109,7 +110,9 @@ async function fetchImeiServices(): Promise<SyncItem[]> {
         provider_service_id: String(s['SERVICEID']), title, description: clean(s['INFO']).slice(0, 1500),
         category: categorizeService(title, groupName, type), brand: detectBrand(title, groupName),
         group_name: groupName, delivery_time: clean(s['TIME']).slice(0, 80) || 'Consultar', cost_usd: cost,
-        required_fields: fields, provider_type: type, category_slug: categorySlug(title, groupName), min_qty: null, max_qty: null,
+        required_fields: fields, provider_type: type, category_slug: mainCategorySlug(title, groupName, type), min_qty: null,
+        service_type: serviceType(title, groupName), region: detectRegion(title, groupName),
+        subcategory: mainCategorySlug(title, groupName, type) === 'servicos-imei' ? detectBrand(title, groupName) : detectTool(title, groupName), max_qty: null,
       });
     }
   }

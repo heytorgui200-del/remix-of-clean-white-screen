@@ -60,7 +60,7 @@ export function filterServices(services: Service[], category: string, query: str
   const brandNorm = brand.trim().toLocaleLowerCase('pt-BR');
   return services.filter(s =>
     (category === 'Todos' || s.category === category) &&
-    (!brandNorm || s.brand.toLocaleLowerCase('pt-BR') === brandNorm) &&
+    (!brandNorm || (s.subcategory || s.brand).toLocaleLowerCase('pt-BR') === brandNorm) &&
     `${s.title} ${s.brand} ${s.category} ${s.description}`.toLocaleLowerCase('pt-BR').includes(term),
   );
 }

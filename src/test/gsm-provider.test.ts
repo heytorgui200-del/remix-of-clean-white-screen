@@ -23,7 +23,7 @@ describe('GSM Global Server Fusion', () => {
     reply({ '1': { SERVICEID: 1, SERVICENAME: 'Apizu MDM Tool 3 Months Activation', CREDIT: '10.50', INFO: '', QNT: '0', MINQNT: '1', MAXQNT: '1' } });
     const services = await fetchServiceList();
     expect(services).toHaveLength(2);
-    expect(services[1]).toMatchObject({ provider_service_id: 'srv-1', provider_type: 'SERVER', cost_usd: 10.5, category_slug: 'mdm' });
+    expect(services[1]).toMatchObject({ provider_service_id: 'srv-1', provider_type: 'SERVER', cost_usd: 10.5, category_slug: 'creditos-ferramentas', subcategory: 'Apizu', service_type: 'mdm' });
     expect(services[0]).toMatchObject({ provider_service_id: '1', cost_usd: 4, group_name: 'AnonySHU Tool Access Rent', delivery_time: 'Instant' });
   });
   it('refuses an empty list rather than hiding the saved catalog', async () => {
