@@ -1,0 +1,16 @@
+import { describe, expect, it } from 'vitest';
+import { inferFields } from '@/lib/gsm-mapping';
+
+describe('campos pedidos na compra', () => {
+  it('aluguel de ferramenta não pede IMEI', () => {
+    const f = inferFields('UnlockTool Access Rent For 6 Hours', 'UnlockTool Rent', 'IMEI');
+    expect(f).toHaveLength(1); expect(f[0]?.label).not.toMatch(/IMEI/); expect(f[0]?.pattern).toBeUndefined();
+  });
+  it('créditos pedem a conta da ferramenta', () => {
+    expect(inferFields('Alien Tool 3 Months Activation', '', 'IMEI')[0]?.label).toMatch(/conta na ferramenta/);
+  });
+  it('ECID pede ECID', () => { expect(inferFields('iPhone ECID Bypass', '', 'IMEI')[0]?.label).toBe('ECID do aparelho'); });
+  it('serviço de aparelho pede IMEI de 15 dígitos', () => {
+    expect(inferFields('Samsung FRP Remove', 'Samsung', 'IMEI')[0]?.pattern).toBe('^\\d{15}$');
+  });
+});

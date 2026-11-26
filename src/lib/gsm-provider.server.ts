@@ -70,9 +70,9 @@ async function fetchServerServices(): Promise<SyncItem[]> {
     const title = clean(s['SERVICENAME']).replace(/[\u2705\ufe0f]/g, '').trim().slice(0, 120);
     const cost = Number(s['CREDIT']);
     if (!s['SERVICEID'] || title.length < 3 || !Number.isFinite(cost) || cost <= 0) continue;
-    const fields: ProviderField[] = [{ key: 'custom:username', label: 'Usuário ou e-mail da ferramenta', required: true }];
+    const fields: ProviderField[] = [{ key: 'custom:username', label: 'Usuário ou e-mail da sua conta na ferramenta', required: true }];
     const minQ = Number(s['MINQNT']) || null; const maxQ = Number(s['MAXQNT']) || null;
-    if (String(s['QNT']) === '1') fields.push({ key: 'QNT', label: `Quantidade${minQ || maxQ ? ` (${minQ ?? 1} a ${maxQ ?? '∞'})` : ''}`, required: true, pattern: '^\\d+$' });
+    if (String(s['QNT']) === '1' && (maxQ ?? 2) > 1) fields.push({ key: 'QNT', label: `Quantidade${minQ || maxQ ? ` (${minQ ?? 1} a ${maxQ ?? '∞'})` : ''}`, required: true, pattern: '^\\d+$' });
     items.push({
       provider_service_id: `srv-${s['SERVICEID']}`, title, description: clean(s['INFO']).slice(0, 1500),
       category: categorizeService(title, '', 'SERVER'), category_slug: mainCategorySlug(title, '', 'SERVER'), brand: detectBrand(title, ''),
@@ -145,4 +145,24 @@ export async function getProviderOrderStatus(providerOrderId: string) {
     : ['3', 'REJECTED', 'FAILED', 'CANCELLED'].includes(code) ? 'failed'
     : ['1', 'PROCESSING', 'IN_PROGRESS'].includes(code) ? 'processing' : 'pending';
   return { status: status as 'pending' | 'processing' | 'completed' | 'failed', result };
+}
+
+/** Confere na hora se o serviço segue ativo e qual o custo atual (REST v1 para IMEI; lista de servidor para "srv-"). */
+export async function getLiveService(providerServiceId: string): Promise<{ active: boolean; cost: number | null }> {
+  if (providerServiceId.startsWith('srv-')) {
+    const ok = await call('getserverservicelist');
+    const list = Object.values((ok['LIST'] ?? {}) as Record<string, Record<string, unknown>>);
+    const s = list.find(x => `srv-${x['SERVICEID']}` === providerServiceId);
+    return { active: !!s, cost: s ? Number(s['CREDIT']) : null };
+  }
+  const gatewayKey = process.env['LOVABLE_API_KEY'];
+  const connectionKey = process.env['UDC_GSM_GLOBAL_SERVER_API_KEY'];
+  if (!gatewayKey || !connectionKey) throw new Error('A conexão com o GSM Global Server não está configurada.');
+  const res = await fetch(`https://connector-gateway.lovable.dev/udc_gsm_global_server/api/v1/services/${encodeURIComponent(providerServiceId)}`, {
+    redirect: 'manual', headers: { Accept: 'application/json', Authorization: `Bearer ${gatewayKey}`, 'X-Connection-Api-Key': connectionKey },
+  });
+  if (res.status === 404) return { active: false, cost: null };
+  if (!res.ok) throw new Error(`GSM Global Server respondeu ${res.status}`);
+  const j = (await res.json()) as { data?: { is_active?: boolean; price?: number } };
+  return { active: j.data?.is_active !== false, cost: typeof j.data?.price === 'number' ? j.data.price : null };
 }

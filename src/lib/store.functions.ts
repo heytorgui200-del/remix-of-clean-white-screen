@@ -130,7 +130,7 @@ export const updateServices = createServerFn({ method: 'POST' }).middleware([req
       title: z.string().trim().min(3).max(120).optional(), description: z.string().trim().max(1500).optional(),
       category_id: z.string().uuid().optional(), active: z.boolean().optional(), featured: z.boolean().optional(),
       margin_pct: z.number().min(-50).max(1000).nullable().optional(), manual_price_cents: z.number().int().min(100).max(10000000).nullable().optional(),
-      required_fields: z.array(z.object({ key: z.string().trim().min(1).max(60), label: z.string().trim().min(1).max(80), required: z.boolean() })).max(10).optional(),
+      required_fields: z.array(z.object({ key: z.string().trim().min(1).max(60), label: z.string().trim().min(1).max(80), required: z.boolean(), pattern: z.string().max(100).optional() })).max(10).optional(),
       is_new: z.boolean().optional(),
       service_type: z.string().trim().min(2).max(30).optional(), region: z.string().trim().min(2).max(30).optional(), subcategory: z.string().trim().max(60).optional(),
     }),
@@ -249,4 +249,22 @@ export const saveSettings = createServerFn({ method: 'POST' }).middleware([requi
     await context.supabase.rpc('log_admin_action', { _action: 'salvar_configuracoes', _details: { cotacao: data.usd_rate, margem: data.default_margin_pct, demo: data.demo_mode, arredondamento: data.rounding } });
     await context.supabase.rpc('admin_recalc_prices');
     return { success: true };
+  });
+
+/** Público: avisa antes do pagamento se o fornecedor desativou o serviço ou mudou o custo. Não altera o preço cobrado. */
+export const checkServiceLive = createServerFn({ method: 'POST' })
+  .inputValidator((d: unknown) => z.object({ serviceId: z.string().uuid() }).parse(d))
+  .handler(async ({ data }) => {
+    const { createClient } = await import('@supabase/supabase-js');
+    const key = process.env['SUPABASE_PUBLISHABLE_KEY']!;
+    const sb = createClient(process.env['SUPABASE_URL']!, key, { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: (input, init) => { const h = new Headers(init?.headers); if (key.startsWith('sb_') && h.get('Authorization') === `Bearer ${key}`) h.delete('Authorization'); h.set('apikey', key); return fetch(input, { ...init, headers: h }); } } });
+    const { data: svc } = await sb.from('services').select('provider_service_id, cost_usd').eq('id', data.serviceId).maybeSingle();
+    if (!svc?.provider_service_id) return { status: 'ok' as const };
+    try {
+      const { getLiveService } = await import('./gsm-provider.server');
+      const live = await getLiveService(svc.provider_service_id);
+      if (!live.active) return { status: 'inactive' as const };
+      if (live.cost !== null && svc.cost_usd !== null && Math.abs(live.cost - Number(svc.cost_usd)) > 0.001) return { status: 'changed' as const };
+      return { status: 'ok' as const };
+    } catch (e) { console.error('checkServiceLive', e); return { status: 'unknown' as const }; }
   });

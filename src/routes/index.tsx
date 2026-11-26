@@ -37,6 +37,7 @@ function StoreHome() {
   const [sort, setSort] = useState('featured');
   const [view, setView] = useState<'grid' | 'list'>('grid');
   const [limit, setLimit] = useState(48);
+  const [sideQ, setSideQ] = useState('');
   const [lastQ, setLastQ] = useState(search.q);
   if (search.q !== lastQ) { setLastQ(search.q); setQuery(search.q ?? ''); }
 
@@ -48,7 +49,7 @@ function StoreHome() {
   }).filter(g => g.brands.length), [services, categories]);
 
   // Brasil sempre primeiro; depois a ordenação escolhida.
-  const list = filterServices(services, category, query, brand).filter(s => (!tipo || s.service_type === tipo) && (!regiao || s.region === regiao)).sort((a, b) =>
+  const list = filterServices(services, category, query, brand).filter(s => category !== 'Serviços IMEI' || ((!tipo || s.service_type === tipo) && (!regiao || s.region === regiao))).sort((a, b) =>
     Number(b.region === 'Brasil') - Number(a.region === 'Brasil') || (sort === 'price-asc' ? a.price_cents - b.price_cents : sort === 'price-desc' ? b.price_cents - a.price_cents : Number(b.featured) - Number(a.featured)));
   const topBrands = useMemo(() => { const m = new Map<string, number>(); services.forEach(s => { if (s.brand !== 'Multimarcas') m.set(s.brand, (m.get(s.brand) ?? 0) + 1); }); return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 14).map(([b]) => b); }, [services]);
   const shown = list.slice(0, limit);
@@ -65,9 +66,10 @@ function StoreHome() {
         <aside className="catalog-sidebar" aria-label="Categorias">
           <h2 className="sidebar-heading">Categorias</h2>
           <button type="button" className="sidebar-all" data-active={category === 'Todos' && !brand} onClick={() => setFilter({})}><span className="flex items-center gap-2"><LayoutGrid size={15} />Todas</span><span className="sidebar-count">{services.length}</span></button>
-          {groups.map(g => { const Icon = groupIcons[g.category] ?? Smartphone; return <div className="sidebar-group" key={g.category}>
-            <button type="button" className="sidebar-group-title" onClick={() => setFilter({ ...keep, category: g.category })}><Icon size={13} />{g.category}</button>
-            {g.brands.map(([b, n]) => <button type="button" key={b} className="sidebar-item" data-active={category === g.category && brand === b} onClick={() => setFilter({ ...keep, category: g.category, brand: b })}><span>{b}</span><span className="sidebar-count">{n}</span></button>)}
+          {groups.map(g => { const Icon = groupIcons[g.category] ?? Smartphone; const open = category === g.category; const items = g.brands.filter(([b]) => !sideQ || b.toLowerCase().includes(sideQ.toLowerCase())); return <div className="sidebar-group" key={g.category}>
+            <button type="button" className="sidebar-group-title" data-active={open && !brand} onClick={() => { setSideQ(''); setFilter({ category: g.category }); }}><Icon size={13} />{g.category}<span className="sidebar-count ml-auto">{g.brands.reduce((n, [, c]) => n + c, 0)}</span></button>
+            {open && <>{g.brands.length > 8 && <input aria-label="Filtrar ferramentas ou marcas" value={sideQ} onChange={e => setSideQ(e.target.value)} placeholder={g.category === 'Serviços IMEI' ? 'Filtrar marca…' : 'Filtrar ferramenta…'} className="text-xs my-1 w-full" />}
+            {items.map(([b, n]) => <button type="button" key={b} className="sidebar-item" data-active={brand === b} onClick={() => setFilter({ ...(g.category === 'Serviços IMEI' ? keep : {}), category: g.category, brand: b })}><span>{b}</span><span className="sidebar-count">{n}</span></button>)}</>}
           </div>; })}
         </aside>
 
@@ -81,8 +83,8 @@ function StoreHome() {
             <div className="filter-bar-left"><strong>Loja</strong><span className="text-xs text-muted-foreground">({list.length} resultados)</span></div>
             <div className="filter-bar-right">
               <div className="segment-tabs">{categories.map(c => <button type="button" key={c} className="segment-tab" data-active={category === c} onClick={() => setFilter(c === 'Todos' ? {} : { category: c })}>{c}</button>)}</div>
-              <select aria-label="Tipo de serviço" value={tipo} onChange={e => { const { service: _s, tipo: _t, ...rest } = search; setFilter({ ...rest, ...(e.target.value ? { tipo: e.target.value } : {}) }); }} className="text-xs w-auto py-2"><option value="">Todos os tipos</option>{Object.entries(serviceTypes).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-              <select aria-label="Região" value={regiao} onChange={e => { const { service: _s, regiao: _r, ...rest } = search; setFilter({ ...rest, ...(e.target.value ? { regiao: e.target.value } : {}) }); }} className="text-xs w-auto py-2"><option value="">Todas as regiões</option>{regions.map(r => <option key={r} value={r}>{r}</option>)}</select>
+              {category === 'Serviços IMEI' && <select aria-label="Tipo de serviço" value={tipo} onChange={e => { const { service: _s, tipo: _t, ...rest } = search; setFilter({ ...rest, ...(e.target.value ? { tipo: e.target.value } : {}) }); }} className="text-xs w-auto py-2"><option value="">Todos os tipos</option>{Object.entries(serviceTypes).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>}
+              {category === 'Serviços IMEI' && <select aria-label="Região" value={regiao} onChange={e => { const { service: _s, regiao: _r, ...rest } = search; setFilter({ ...rest, ...(e.target.value ? { regiao: e.target.value } : {}) }); }} className="text-xs w-auto py-2"><option value="">Todas as regiões</option>{regions.map(r => <option key={r} value={r}>{r}</option>)}</select>}
               <select aria-label="Ordenar serviços" value={sort} onChange={e => setSort(e.target.value)} className="text-xs w-auto py-2"><option value="featured">Recomendados</option><option value="price-asc">Menor preço</option><option value="price-desc">Maior preço</option></select>
               <div className="view-toggle"><button type="button" aria-label="Grade" data-active={view === 'grid'} onClick={() => setView('grid')}><LayoutGrid size={15} /></button><button type="button" aria-label="Lista" data-active={view === 'list'} onClick={() => setView('list')}><List size={15} /></button></div>
             </div>

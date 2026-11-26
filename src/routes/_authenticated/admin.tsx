@@ -193,7 +193,14 @@ function CustomerRow({ customer }: { customer: Customer }) {
 
 type Category = AdminData['categories'][number];
 type SyncRun = AdminData['syncRuns'][number];
-type Field = { key: string; label: string; required: boolean };
+type Field = { key: string; label: string; required: boolean; pattern?: string };
+const fieldPresets: Record<string, Field> = {
+  imei: { key: 'IMEI', label: 'IMEI (15 dígitos — disque *#06#)', required: true, pattern: '^\\d{15}$' },
+  serie: { key: 'IMEI', label: 'IMEI ou número de série', required: true },
+  ecid: { key: 'IMEI', label: 'ECID do aparelho', required: true },
+  conta: { key: 'IMEI', label: 'Usuário ou e-mail da sua conta na ferramenta', required: true },
+  contato: { key: 'IMEI', label: 'Seu e-mail ou WhatsApp para receber o acesso', required: true },
+};
 type ServicePatch = { title?: string; description?: string; category_id?: string; active?: boolean; featured?: boolean; margin_pct?: number | null; manual_price_cents?: number | null; required_fields?: Field[]; is_new?: boolean; service_type?: string; region?: string; subcategory?: string };
 
 function useUpdate() {
@@ -333,6 +340,10 @@ function ServiceForm({ service, onDone }: { service: Service; onDone: () => void
     <div className="form-field"><label htmlFor="description">Descrição (PT-BR)</label><textarea id="description" name="description" rows={3} maxLength={1500} defaultValue={service.description} /></div>
     <div className="form-field"><label htmlFor="manual_price">Preço manual (R$) <span className="text-muted-foreground font-normal">vazio = calculado pela margem</span></label><input id="manual_price" name="manual_price" type="number" min="1" step="0.01" defaultValue={service.manual_price_cents !== null ? service.manual_price_cents / 100 : ''} /></div>
     <div className="form-field"><label>Campos que o cliente preenche</label>
+      <select aria-label="O que o cliente informa" className="text-xs mb-2" value="" onChange={e => { const p = fieldPresets[e.target.value]; if (p) setFields([p]); }}>
+        <option value="">O que o cliente informa… (substitui os campos)</option>
+        {Object.entries(fieldPresets).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+      </select>
       {fields.map((f, i) => <div key={i} className="flex gap-2 items-center mb-1">
         <input aria-label="Chave" className="text-xs w-32" value={f.key} placeholder="IMEI ou custom:nome" onChange={e => setFields(fields.map((x, j) => j === i ? { ...x, key: e.target.value } : x))} />
         <input aria-label="Rótulo" className="text-xs flex-1" value={f.label} placeholder="Texto mostrado ao cliente" onChange={e => setFields(fields.map((x, j) => j === i ? { ...x, label: e.target.value } : x))} />
