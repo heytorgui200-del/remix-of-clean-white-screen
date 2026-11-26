@@ -9,7 +9,7 @@ export function catalogSettings(settings: StoreSettings | null): StoreSettings {
   return settings ?? {
     id: 1, pix_key: 'CHAVE-PIX-TESTE', pix_recipient: 'QuebrouFRP (teste)',
     whatsapp: '', telegram: '', demo_mode: true, usd_rate: 6,
-    default_margin_pct: 25, last_sync_at: null,
+    default_margin_pct: 25, last_sync_at: null, rounding: 'none',
   };
 }
 export type Wallet = Tables<'wallets'>;
@@ -44,7 +44,7 @@ export const topupSchema = z.object({
 });
 export const serviceSchema = z.object({
   id: z.string().uuid().optional(), title: z.string().trim().min(3).max(120), description: z.string().trim().max(1500),
-  category: z.enum(serviceCategories), brand: z.string().trim().min(1).max(60),
+  category: z.string().trim().min(2).max(60), brand: z.string().trim().min(1).max(60),
   price_cents: z.number().int().min(100).max(10000000), delivery_time: z.string().trim().min(1).max(80),
   active: z.boolean(), featured: z.boolean(), provider_service_id: z.string().trim().max(100).nullable(),
   margin_pct: z.number().min(-50).max(1000).nullable().default(null),
@@ -53,6 +53,7 @@ export const settingsSchema = z.object({
   pix_key: z.string().trim().min(3).max(200), pix_recipient: z.string().trim().min(3).max(150),
   whatsapp: z.string().regex(/^\d{0,15}$/), telegram: z.string().regex(/^@?[a-zA-Z0-9_]{0,50}$/), demo_mode: z.boolean(),
   usd_rate: z.number().min(0.5).max(50), default_margin_pct: z.number().min(0).max(1000),
+  rounding: z.enum(['none', '90', 'inteiro']).default('none'),
 });
 export function filterServices(services: Service[], category: string, query: string, brand = '') {
   const term = query.trim().toLocaleLowerCase('pt-BR');

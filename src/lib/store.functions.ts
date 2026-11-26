@@ -1,3 +1,4 @@
+import type { TablesUpdate } from '@/integrations/supabase/types';
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
@@ -10,11 +11,12 @@ export const getCatalog = createServerFn({ method: 'GET' }).handler(async () => 
     readAllServices(db, true),
     db.from('store_settings').select('*').eq('id', 1).maybeSingle(),
   ]);
-  if (services.error || settings.error) {
+  const categories = await db.from('categories').select('id, name, slug, sort_order, icon, parent_id').order('sort_order').order('name');
+  if (services.error || settings.error || categories.error) {
     console.error('Catalog read failed', { services: services.error, settings: settings.error });
     throw new Error('Não foi possível carregar o catálogo. Tente novamente.');
   }
-  return { services: services.data, settings: catalogSettings(settings.data) };
+  return { services: services.data, settings: catalogSettings(settings.data), categories: categories.data ?? [] };
 });
 export const placeOrder = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => orderSchema.parse(input)).handler(async ({ data, context }) => {
@@ -88,7 +90,7 @@ async function requireAdmin(context: { supabase: { rpc: (...a: never[]) => unkno
 }
 export const getAdminData = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   const role = await context.supabase.rpc('has_role', { _user_id: context.userId, _role: 'admin' });
-  if (!role.data) return { allowed: false as const, services: [], orders: [], topups: [], customers: [], audit: [], gsm: null };
+  if (!role.data) return { allowed: false as const, services: [], orders: [], topups: [], customers: [], audit: [], gsm: null, categories: [], syncRuns: [] };
   const { readAllServices } = await import('./store.server');
   const [services, orders, topups, customers, audit] = await Promise.all([
     readAllServices(context.supabase),
@@ -97,20 +99,90 @@ export const getAdminData = createServerFn({ method: 'GET' }).middleware([requir
     context.supabase.rpc('admin_list_customers'),
     context.supabase.from('admin_audit_log').select('*').order('created_at', { ascending: false }).limit(100),
   ]);
+  const [categories, syncRuns] = await Promise.all([
+    context.supabase.from('categories').select('*').order('sort_order').order('name'),
+    context.supabase.from('sync_runs').select('*').order('started_at', { ascending: false }).limit(10),
+  ]);
+  if (categories.error || syncRuns.error) throw new Error('Não foi possível carregar a administração.');
   if (services.error || orders.error || topups.error || customers.error || audit.error) throw new Error('Não foi possível carregar a administração.');
   let gsm: { credit: number; currency: string } | { error: string } | null = null;
   try { const { getAccountInfo } = await import('./gsm-provider.server'); gsm = await getAccountInfo(); }
   catch (e) { gsm = { error: e instanceof Error ? e.message : 'Indisponível' }; }
-  return { allowed: true as const, services: services.data.sort((a, b) => a.category.localeCompare(b.category) || a.title.localeCompare(b.title)), orders: orders.data, topups: topups.data, customers: customers.data, audit: audit.data, gsm };
+  return { allowed: true as const, services: services.data.sort((a, b) => a.category.localeCompare(b.category) || a.title.localeCompare(b.title)), orders: orders.data, topups: topups.data, customers: customers.data, audit: audit.data, gsm, categories: categories.data, syncRuns: syncRuns.data };
 });
 export const syncGsmServices = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   await requireAdmin(context as never);
-  const { fetchServiceList } = await import('./gsm-provider.server');
-  const items = await fetchServiceList();
-  const result = await context.supabase.rpc('admin_sync_services', { _items: items });
-  if (result.error) throw new Error(result.error.message || 'Não foi possível salvar os serviços.');
-  return { total: items.length, ...(result.data as { created: number; updated: number; hidden: number }) };
+  const { runSync } = await import('./catalog-sync.server');
+  const { runId: _r, ...rest } = await runSync('manual');
+  return rest;
 });
+export const translateServices = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+  await requireAdmin(context as never);
+  const { translateBatch } = await import('./catalog-sync.server');
+  try { return await translateBatch(60); }
+  catch (e) { console.error('Translate failed', e); throw new Error('Não foi possível traduzir agora. Tente novamente em instantes.'); }
+});
+const lockable = ['title', 'description', 'category', 'active', 'brand', 'delivery_time', 'required_fields', 'price'] as const;
+export const updateServices = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({
+    ids: z.array(z.string().uuid()).min(1).max(5000),
+    patch: z.object({
+      title: z.string().trim().min(3).max(120).optional(), description: z.string().trim().max(1500).optional(),
+      category_id: z.string().uuid().optional(), active: z.boolean().optional(), featured: z.boolean().optional(),
+      margin_pct: z.number().min(-50).max(1000).nullable().optional(), manual_price_cents: z.number().int().min(100).max(10000000).nullable().optional(),
+      required_fields: z.array(z.object({ key: z.string().trim().min(1).max(60), label: z.string().trim().min(1).max(80), required: z.boolean() })).max(10).optional(),
+      is_new: z.boolean().optional(),
+    }),
+  }).parse(input)).handler(async ({ data, context }) => {
+    await requireAdmin(context as never);
+    const { patch } = data;
+    const values = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined)) as TablesUpdate<'services'>;
+    const locks: string[] = [];
+    if (patch.title !== undefined) locks.push('title');
+    if (patch.description !== undefined) locks.push('description');
+    if (patch.active !== undefined) { locks.push('active'); values.is_new = false; }
+    if (patch.required_fields !== undefined) locks.push('required_fields');
+    if (patch.category_id !== undefined) {
+      const cat = await context.supabase.from('categories').select('name').eq('id', patch.category_id).single();
+      if (cat.error) throw new Error('Categoria não encontrada.');
+      values.category = cat.data.name; locks.push('category');
+    }
+    void lockable;
+    for (let i = 0; i < data.ids.length; i += 200) {
+      const ids = data.ids.slice(i, i + 200);
+      if (locks.length) {
+        const cur = await context.supabase.from('services').select('id, locked_fields').in('id', ids);
+        if (cur.error) throw new Error('Não foi possível ler os serviços.');
+        const groups = new Map<string, string[]>();
+        for (const r of cur.data) { const merged = [...new Set([...r.locked_fields, ...locks])].sort(); const k = merged.join(','); groups.set(k, [...(groups.get(k) ?? []), r.id]); }
+        for (const [k, gids] of groups) {
+          const r = await context.supabase.from('services').update({ ...values, locked_fields: k ? k.split(',') : [] }).in('id', gids);
+          if (r.error) throw new Error('Não foi possível salvar os serviços.');
+        }
+      } else {
+        const r = await context.supabase.from('services').update(values).in('id', ids);
+        if (r.error) throw new Error('Não foi possível salvar os serviços.');
+      }
+    }
+    if (patch.margin_pct !== undefined || patch.manual_price_cents !== undefined || patch.category_id !== undefined) await context.supabase.rpc('admin_recalc_prices');
+    await context.supabase.rpc('log_admin_action', { _action: 'editar_servicos', _details: { quantidade: data.ids.length, campos: Object.keys(patch) } });
+    return { updated: data.ids.length };
+  });
+export const saveCategory = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({
+    id: z.string().uuid().optional(), name: z.string().trim().min(2).max(60), slug: z.string().trim().regex(/^[a-z0-9-]{2,40}$/),
+    sort_order: z.number().int().min(0).max(9999), icon: z.string().trim().max(30), parent_id: z.string().uuid().nullable(),
+    margin_pct: z.number().min(-50).max(1000).nullable(),
+  }).parse(input)).handler(async ({ data, context }) => {
+    await requireAdmin(context as never);
+    const { id, ...values } = data;
+    if (id && values.parent_id === id) throw new Error('Uma categoria não pode ser pai dela mesma.');
+    const r = id ? await context.supabase.from('categories').update(values).eq('id', id) : await context.supabase.from('categories').insert(values);
+    if (r.error) throw new Error(r.error.code === '23505' ? 'Já existe uma categoria com esse identificador.' : 'Não foi possível salvar a categoria.');
+    if (id) await context.supabase.from('services').update({ category: values.name }).eq('category_id', id);
+    await context.supabase.rpc('admin_recalc_prices');
+    return { success: true };
+  });
 export const recalcPrices = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   await requireAdmin(context as never);
   const result = await context.supabase.rpc('admin_recalc_prices');
@@ -172,6 +244,7 @@ export const saveSettings = createServerFn({ method: 'POST' }).middleware([requi
     if (!data.demo_mode && data.pix_key.includes('TESTE')) throw new Error('Informe uma chave PIX real antes de sair do modo de teste.');
     const result = await context.supabase.from('store_settings').update(data).eq('id', 1).select('id').single();
     if (result.error) throw new Error('Não foi possível salvar as configurações.');
-    await context.supabase.rpc('log_admin_action', { _action: 'salvar_configuracoes', _details: { cotacao: data.usd_rate, margem: data.default_margin_pct, demo: data.demo_mode } });
+    await context.supabase.rpc('log_admin_action', { _action: 'salvar_configuracoes', _details: { cotacao: data.usd_rate, margem: data.default_margin_pct, demo: data.demo_mode, arredondamento: data.rounding } });
+    await context.supabase.rpc('admin_recalc_prices');
     return { success: true };
   });

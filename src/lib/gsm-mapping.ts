@@ -22,3 +22,31 @@ export function categorizeService(title: string, group: string, type: string) {
 export function priceCents(costUsd: number, usdRate: number, marginPct: number) {
   return Math.min(10_000_000, Math.max(100, Math.round(costUsd * usdRate * (1 + marginPct / 100) * 100)));
 }
+
+/** Categoria da loja por palavras-chave (ordem importa). Sem correspondência → "nao-categorizado". */
+const categoryRules: Array<[string, RegExp]> = [
+  ['aluguel', /\b(rent|rental|aluguel|alquiler|renta)\b|\b(access|acesso)\b.*\b\d+\s*(h|hr|hrs|hours?|horas?)\b/],
+  ['icloud', /icloud|ecid|\bfmi\b|find my|activation lock|hello screen|iremoval|passcode/],
+  ['xiaomi', /mi account|cuenta mi|xiaomi|redmi|poco|\bmi cloud/],
+  ['samsung-kg', /\bkg\b|knox|kg lock|kg remove|samsung kg/],
+  ['mdm', /\bmdm\b|payjoy|paylock|it admin|it-admin|kiosk|tecno lock|lock (app|finance)/],
+  ['frp', /\bfrp\b|google lock|google account|cuenta google/],
+  ['consulta', /check|info|consulta|blacklist|\bgsx\b|verify|warranty|imei status|carrier lookup/],
+  ['carrier', /network|carrier|operadora|sim lock|simlock|t-mobile|at&t|verizon|sprint|vodafone|unlock code|nck/],
+  ['creditos', /credit|credits|activation|activate|license|licen|renew|subscription|\btool\b|dongle|box|account/],
+];
+export function categorySlug(title: string, group = '') {
+  const t = `${title} ${group}`.toLowerCase();
+  return categoryRules.find(([, re]) => re.test(t))?.[0] ?? 'nao-categorizado';
+}
+
+/** Mesmo cálculo do banco: manual > margem do serviço > categoria > global, com arredondamento. */
+export function roundCents(cents: number, mode: string) {
+  if (mode === '90') return Math.max(90, Math.ceil(cents / 100) * 100 - 10);
+  if (mode === 'inteiro') return Math.ceil(cents / 100) * 100;
+  return cents;
+}
+export function effectivePriceCents(o: { cost: number; manual: number | null; serviceMargin: number | null; categoryMargin: number | null; rate: number; defaultMargin: number; rounding: string }) {
+  if (o.manual !== null) return o.manual;
+  return roundCents(priceCents(o.cost, o.rate, o.serviceMargin ?? o.categoryMargin ?? o.defaultMargin), o.rounding);
+}

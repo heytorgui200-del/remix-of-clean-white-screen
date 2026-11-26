@@ -5,7 +5,7 @@ import { ShoppingCart, Search, LayoutGrid, List, X, ChevronRight, Smartphone, Un
 import { Button } from '@/components/ui/button';
 import { StoreShell } from '@/components/store/shell';
 import { catalogQuery } from '@/lib/store.queries';
-import { categories, filterServices, money, pageHead, serviceMonogram, type Service } from '@/lib/store';
+import { filterServices, money, pageHead, serviceMonogram, type Service } from '@/lib/store';
 import { OrderDialog } from '@/components/store/order-dialog';
 
 type StoreSearch = { category?: string; service?: string; q?: string; brand?: string };
@@ -18,13 +18,14 @@ export const Route = createFileRoute('/')({
     for (const key of ['category', 'service', 'q', 'brand'] as const) { const v = input[key]; if (typeof v === 'string' && v) out[key] = v; }
     return out;
   },
-  head: () => pageHead('Remoção FRP, desbloqueio MDM e serviços GSM', 'Mais de 290 serviços GSM: remoção FRP, desbloqueio MDM e Mi Account, aluguel de ferramentas, licenças e consultas IMEI. Pague com PIX ou saldo e receba rápido.'),
+  head: () => pageHead('Remoção FRP, desbloqueio MDM e serviços GSM', 'Milhares de serviços GSM: remoção FRP, desbloqueio MDM e Mi Account, aluguel de ferramentas, licenças e consultas IMEI. Pague com PIX ou saldo e receba rápido.'),
   loader: ({ context }) => context.queryClient.ensureQueryData(catalogQuery),
   component: StoreHome,
 });
 
 function StoreHome() {
-  const { data: { services, settings } } = useSuspenseQuery(catalogQuery);
+  const { data: { services, settings, categories: catRows } } = useSuspenseQuery(catalogQuery);
+  const categories = useMemo(() => ['Todos', ...catRows.map(c => c.name).filter(n => services.some(s => s.category === n))], [catRows, services]);
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const category = categories.some(c => c === search.category) ? search.category || 'Todos' : 'Todos';
@@ -41,7 +42,7 @@ function StoreHome() {
     const counts = new Map<string, number>();
     services.filter(s => s.category === c).forEach(s => counts.set(s.brand, (counts.get(s.brand) ?? 0) + 1));
     return { category: c, brands: [...counts.entries()].sort((a, b) => b[1] - a[1]) };
-  }).filter(g => g.brands.length), [services]);
+  }).filter(g => g.brands.length), [services, categories]);
 
   const list = filterServices(services, category, query, brand).sort((a, b) =>
     sort === 'price-asc' ? a.price_cents - b.price_cents : sort === 'price-desc' ? b.price_cents - a.price_cents : Number(b.featured) - Number(a.featured));

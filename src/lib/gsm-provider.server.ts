@@ -3,7 +3,7 @@
  * Só roda no servidor; nenhuma credencial é enviada ao navegador.
  * Ações usadas: accountinfo, imeiservicelist, placeimeiorder, getimeiorder.
  */
-import { categorizeService, detectBrand, type ProviderField } from './gsm-mapping';
+import { categorizeService, categorySlug, detectBrand, type ProviderField } from './gsm-mapping';
 
 type DhruResponse = { SUCCESS?: Array<Record<string, unknown>>; ERROR?: Array<{ MESSAGE?: string; FULL_DESCRIPTION?: string }> };
 
@@ -52,9 +52,38 @@ const clean = (s: unknown) => String(s ?? '').replace(/<[^>]*>/g, ' ').replace(/
 export type SyncItem = {
   provider_service_id: string; title: string; description: string; category: string; brand: string;
   group_name: string; delivery_time: string; cost_usd: number; required_fields: ProviderField[]; provider_type: string;
+  category_slug: string; min_qty: number | null; max_qty: number | null;
 };
 
 export async function fetchServiceList(): Promise<SyncItem[]> {
+  const items = [...await fetchImeiServices(), ...await fetchServerServices()];
+  if (!items.length) throw new Error('O fornecedor não retornou serviços com preço válido; o catálogo existente foi preservado.');
+  return items;
+}
+
+/** Serviços de servidor: os IDs se repetem com os de IMEI, por isso recebem o prefixo "srv-". */
+async function fetchServerServices(): Promise<SyncItem[]> {
+  const ok = await call('getserverservicelist');
+  const list = (ok['LIST'] ?? {}) as Record<string, Record<string, unknown>>;
+  const items: SyncItem[] = [];
+  for (const s of Object.values(list)) {
+    const title = clean(s['SERVICENAME']).replace(/[\u2705\ufe0f]/g, '').trim().slice(0, 120);
+    const cost = Number(s['CREDIT']);
+    if (!s['SERVICEID'] || title.length < 3 || !Number.isFinite(cost) || cost <= 0) continue;
+    const fields: ProviderField[] = [{ key: 'custom:username', label: 'Usuário ou e-mail da ferramenta', required: true }];
+    const minQ = Number(s['MINQNT']) || null; const maxQ = Number(s['MAXQNT']) || null;
+    if (String(s['QNT']) === '1') fields.push({ key: 'QNT', label: `Quantidade${minQ || maxQ ? ` (${minQ ?? 1} a ${maxQ ?? '∞'})` : ''}`, required: true, pattern: '^\\d+$' });
+    items.push({
+      provider_service_id: `srv-${s['SERVICEID']}`, title, description: clean(s['INFO']).slice(0, 1500),
+      category: categorizeService(title, '', 'SERVER'), category_slug: categorySlug(title), brand: detectBrand(title, ''),
+      group_name: 'Servidor', delivery_time: 'Consultar', cost_usd: cost, required_fields: fields, provider_type: 'SERVER',
+      min_qty: minQ, max_qty: maxQ,
+    });
+  }
+  return items;
+}
+
+async function fetchImeiServices(): Promise<SyncItem[]> {
   const ok = await call('imeiservicelist');
   const list = (ok['LIST'] ?? {}) as Record<string, Record<string, unknown>>;
   const items: SyncItem[] = [];
@@ -80,11 +109,10 @@ export async function fetchServiceList(): Promise<SyncItem[]> {
         provider_service_id: String(s['SERVICEID']), title, description: clean(s['INFO']).slice(0, 1500),
         category: categorizeService(title, groupName, type), brand: detectBrand(title, groupName),
         group_name: groupName, delivery_time: clean(s['TIME']).slice(0, 80) || 'Consultar', cost_usd: cost,
-        required_fields: fields, provider_type: type,
+        required_fields: fields, provider_type: type, category_slug: categorySlug(title, groupName), min_qty: null, max_qty: null,
       });
     }
   }
-  if (!items.length) throw new Error('O fornecedor não retornou serviços com preço válido; o catálogo existente foi preservado.');
   return items;
 }
 

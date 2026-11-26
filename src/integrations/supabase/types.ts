@@ -38,6 +38,47 @@ export type Database = {
         }
         Relationships: []
       }
+      categories: {
+        Row: {
+          created_at: string
+          icon: string
+          id: string
+          margin_pct: number | null
+          name: string
+          parent_id: string | null
+          slug: string
+          sort_order: number
+        }
+        Insert: {
+          created_at?: string
+          icon?: string
+          id?: string
+          margin_pct?: number | null
+          name: string
+          parent_id?: string | null
+          slug: string
+          sort_order?: number
+        }
+        Update: {
+          created_at?: string
+          icon?: string
+          id?: string
+          margin_pct?: number | null
+          name?: string
+          parent_id?: string | null
+          slug?: string
+          sort_order?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "categories_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "categories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       orders: {
         Row: {
           admin_note: string
@@ -144,6 +185,7 @@ export type Database = {
           active: boolean
           brand: string
           category: string
+          category_id: string | null
           cost_usd: number | null
           created_at: string
           delivery_time: string
@@ -151,18 +193,27 @@ export type Database = {
           featured: boolean
           group_name: string
           id: string
+          is_new: boolean
+          locked_fields: string[]
+          manual_price_cents: number | null
           margin_pct: number | null
+          max_qty: number | null
+          min_qty: number | null
+          original_description: string | null
+          original_title: string | null
           price_cents: number
           provider_service_id: string | null
           provider_type: string | null
           required_fields: Json
           synced_at: string | null
           title: string
+          translated_at: string | null
         }
         Insert: {
           active?: boolean
           brand?: string
           category: string
+          category_id?: string | null
           cost_usd?: number | null
           created_at?: string
           delivery_time?: string
@@ -170,18 +221,27 @@ export type Database = {
           featured?: boolean
           group_name?: string
           id?: string
+          is_new?: boolean
+          locked_fields?: string[]
+          manual_price_cents?: number | null
           margin_pct?: number | null
+          max_qty?: number | null
+          min_qty?: number | null
+          original_description?: string | null
+          original_title?: string | null
           price_cents: number
           provider_service_id?: string | null
           provider_type?: string | null
           required_fields?: Json
           synced_at?: string | null
           title: string
+          translated_at?: string | null
         }
         Update: {
           active?: boolean
           brand?: string
           category?: string
+          category_id?: string | null
           cost_usd?: number | null
           created_at?: string
           delivery_time?: string
@@ -189,15 +249,31 @@ export type Database = {
           featured?: boolean
           group_name?: string
           id?: string
+          is_new?: boolean
+          locked_fields?: string[]
+          manual_price_cents?: number | null
           margin_pct?: number | null
+          max_qty?: number | null
+          min_qty?: number | null
+          original_description?: string | null
+          original_title?: string | null
           price_cents?: number
           provider_service_id?: string | null
           provider_type?: string | null
           required_fields?: Json
           synced_at?: string | null
           title?: string
+          translated_at?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "services_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "categories"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       store_settings: {
         Row: {
@@ -207,6 +283,7 @@ export type Database = {
           last_sync_at: string | null
           pix_key: string
           pix_recipient: string
+          rounding: string
           telegram: string
           usd_rate: number
           whatsapp: string
@@ -218,6 +295,7 @@ export type Database = {
           last_sync_at?: string | null
           pix_key?: string
           pix_recipient?: string
+          rounding?: string
           telegram?: string
           usd_rate?: number
           whatsapp?: string
@@ -229,9 +307,49 @@ export type Database = {
           last_sync_at?: string | null
           pix_key?: string
           pix_recipient?: string
+          rounding?: string
           telegram?: string
           usd_rate?: number
           whatsapp?: string
+        }
+        Relationships: []
+      }
+      sync_runs: {
+        Row: {
+          created: number
+          error: string
+          finished_at: string | null
+          hidden: number
+          id: string
+          source: string
+          started_at: string
+          status: string
+          translated: number
+          updated: number
+        }
+        Insert: {
+          created?: number
+          error?: string
+          finished_at?: string | null
+          hidden?: number
+          id?: string
+          source?: string
+          started_at?: string
+          status?: string
+          translated?: number
+          updated?: number
+        }
+        Update: {
+          created?: number
+          error?: string
+          finished_at?: string | null
+          hidden?: number
+          id?: string
+          source?: string
+          started_at?: string
+          status?: string
+          translated?: number
+          updated?: number
         }
         Relationships: []
       }
@@ -389,6 +507,18 @@ export type Database = {
         Args: { _cost: number; _margin: number; _rate: number }
         Returns: number
       }
+      effective_price_cents: {
+        Args: {
+          _cat_margin: number
+          _cost: number
+          _default_margin: number
+          _manual: number
+          _rate: number
+          _rounding: string
+          _svc_margin: number
+        }
+        Returns: number
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -512,6 +642,10 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      round_price_cents: {
+        Args: { _cents: number; _mode: string }
+        Returns: number
       }
       submit_receipt: {
         Args: { _order_id: string; _path: string }

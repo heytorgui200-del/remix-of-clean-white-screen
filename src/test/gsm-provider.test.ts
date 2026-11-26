@@ -20,12 +20,14 @@ describe('GSM Global Server Fusion', () => {
   });
   it('maps the flat service list and keeps the supplied price and group', async () => {
     reply({ '1': { SERVICEID: 1, SERVICENAME: 'AnonySHU Tool Access Rent For 12 Hours', CREDIT: '4.00', TIME: 'Instant', GROUPNAME: 'AnonySHU Tool Access Rent' } });
+    reply({ '1': { SERVICEID: 1, SERVICENAME: 'Apizu MDM Tool 3 Months Activation', CREDIT: '10.50', INFO: '', QNT: '0', MINQNT: '1', MAXQNT: '1' } });
     const services = await fetchServiceList();
-    expect(services).toHaveLength(1);
+    expect(services).toHaveLength(2);
+    expect(services[1]).toMatchObject({ provider_service_id: 'srv-1', provider_type: 'SERVER', cost_usd: 10.5, category_slug: 'mdm' });
     expect(services[0]).toMatchObject({ provider_service_id: '1', cost_usd: 4, group_name: 'AnonySHU Tool Access Rent', delivery_time: 'Instant' });
   });
   it('refuses an empty list rather than hiding the saved catalog', async () => {
-    reply({});
+    reply({}); reply({});
     await expect(fetchServiceList()).rejects.toThrow('catálogo existente foi preservado');
   });
   it('sends documented ID and IMEI as direct form parameters and reads LIST.REFERENCEID', async () => {

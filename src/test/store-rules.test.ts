@@ -88,3 +88,29 @@ describe('organização do catálogo', () => {
   it('aluguel por horas vira Aluguel', () => { expect(categorizeService('UnlockTool 6 Hours Rent', 'GSM TOOLS RENT', 'SERVER')).toBe('Aluguel'); });
   it('FRP Honor vira FRP com marca Honor', () => { expect(categorizeService('HONOR FRP KEY', 'HONOR SERVICES', 'IMEI')).toBe('FRP'); expect(detectBrand('HONOR FRP KEY', '')).toBe('Honor'); });
 });
+
+import { categorySlug, effectivePriceCents, roundCents } from '@/lib/gsm-mapping';
+describe('fase 1: categorias e preço', () => {
+  it('categoriza por palavras-chave e manda o resto para revisão', () => {
+    expect(categorySlug('Samsung FRP Remove via TeamViewer')).toBe('frp');
+    expect(categorySlug('Apizu MDM Tool 3 Months Activation')).toBe('mdm');
+    expect(categorySlug('iPhone ECID Register')).toBe('icloud');
+    expect(categorySlug('Something completely different')).toBe('nao-categorizado');
+    expect(categorySlug('iPad A7 auto reply 24 Hours Warranty')).not.toBe('aluguel');
+    expect(categorySlug('Rent Octoplus Samsung (Rental Time: 1 Hour)')).toBe('aluguel');
+  });
+  const base = { cost: 10, manual: null, rate: 6, defaultMargin: 25, rounding: 'none' };
+  it('margem do serviço vence a da categoria, que vence a global', () => {
+    expect(effectivePriceCents({ ...base, serviceMargin: 50, categoryMargin: 40 })).toBe(9000);
+    expect(effectivePriceCents({ ...base, serviceMargin: null, categoryMargin: 40 })).toBe(8400);
+    expect(effectivePriceCents({ ...base, serviceMargin: null, categoryMargin: null })).toBe(7500);
+  });
+  it('preço manual vence qualquer margem', () => {
+    expect(effectivePriceCents({ ...base, manual: 1990, serviceMargin: 50, categoryMargin: 40 })).toBe(1990);
+  });
+  it('arredonda para ,90 ou real inteiro', () => {
+    expect(roundCents(7512, '90')).toBe(7590);
+    expect(roundCents(7512, 'inteiro')).toBe(7600);
+    expect(roundCents(7512, 'none')).toBe(7512);
+  });
+});

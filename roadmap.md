@@ -15,3 +15,5 @@
 - [ ] Envio real ao GSM Global Server: aguarda chave PIX real, desligar o modo demonstração e crédito no fornecedor (saldo consultado: US$ 0,00).
 - [x] Conectar GSM Global Server com credencial segura e adaptar chamadas à documentação enviada.
 - [x] Validar consulta de saldo e sincronização do catálogo sem realizar pedidos pagos; 3.677 serviços importados e listagem completa conferida.
+- [x] Fase 1: importar IMEI + Servidor, tradução PT-BR, categorias, margens, sincronização a cada 6h e painel de revisão.
+- [ ] Pedidos de serviços de servidor (fora da fase 1; checkout não alterado).

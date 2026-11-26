@@ -20,6 +20,7 @@ import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedCarteiraRouteImport } from './routes/_authenticated/carteira'
 import { Route as AuthenticatedMinhaContaRouteImport } from './routes/_authenticated/minha-conta'
 import { Route as AuthenticatedPedidoIdRouteImport } from './routes/_authenticated/pedido.$id'
+import { Route as ApiPublicCronSyncServicesRouteImport } from './routes/api/public/cron/sync-services'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -75,6 +76,12 @@ const AuthenticatedPedidoIdRoute = AuthenticatedPedidoIdRouteImport.update({
   path: '/pedido/$id',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const ApiPublicCronSyncServicesRoute =
+  ApiPublicCronSyncServicesRouteImport.update({
+    id: '/api/public/cron/sync-services',
+    path: '/api/public/cron/sync-services',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -87,6 +94,7 @@ export interface FileRoutesByFullPath {
   '/carteira': typeof AuthenticatedCarteiraRoute
   '/minha-conta': typeof AuthenticatedMinhaContaRoute
   '/pedido/$id': typeof AuthenticatedPedidoIdRoute
+  '/api/public/cron/sync-services': typeof ApiPublicCronSyncServicesRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -99,6 +107,7 @@ export interface FileRoutesByTo {
   '/carteira': typeof AuthenticatedCarteiraRoute
   '/minha-conta': typeof AuthenticatedMinhaContaRoute
   '/pedido/$id': typeof AuthenticatedPedidoIdRoute
+  '/api/public/cron/sync-services': typeof ApiPublicCronSyncServicesRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -113,6 +122,7 @@ export interface FileRoutesById {
   '/_authenticated/carteira': typeof AuthenticatedCarteiraRoute
   '/_authenticated/minha-conta': typeof AuthenticatedMinhaContaRoute
   '/_authenticated/pedido/$id': typeof AuthenticatedPedidoIdRoute
+  '/api/public/cron/sync-services': typeof ApiPublicCronSyncServicesRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -127,6 +137,7 @@ export interface FileRouteTypes {
     | '/carteira'
     | '/minha-conta'
     | '/pedido/$id'
+    | '/api/public/cron/sync-services'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -139,6 +150,7 @@ export interface FileRouteTypes {
     | '/carteira'
     | '/minha-conta'
     | '/pedido/$id'
+    | '/api/public/cron/sync-services'
   id:
     | '__root__'
     | '/'
@@ -152,6 +164,7 @@ export interface FileRouteTypes {
     | '/_authenticated/carteira'
     | '/_authenticated/minha-conta'
     | '/_authenticated/pedido/$id'
+    | '/api/public/cron/sync-services'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -162,6 +175,7 @@ export interface RootRouteChildren {
   LojaRoute: typeof LojaRoute
   RevendaRoute: typeof RevendaRoute
   SuporteRoute: typeof SuporteRoute
+  ApiPublicCronSyncServicesRoute: typeof ApiPublicCronSyncServicesRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -243,6 +257,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedPedidoIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/public/cron/sync-services': {
+      id: '/api/public/cron/sync-services'
+      path: '/api/public/cron/sync-services'
+      fullPath: '/api/public/cron/sync-services'
+      preLoaderRoute: typeof ApiPublicCronSyncServicesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -271,6 +292,7 @@ const rootRouteChildren: RootRouteChildren = {
   LojaRoute: LojaRoute,
   RevendaRoute: RevendaRoute,
   SuporteRoute: SuporteRoute,
+  ApiPublicCronSyncServicesRoute: ApiPublicCronSyncServicesRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

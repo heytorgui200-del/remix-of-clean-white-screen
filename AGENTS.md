@@ -41,3 +41,6 @@ use the editor.
 - GSM Global Server Fusion calls live only in gsm-provider.server.ts through the linked connector gateway with direct form parameters and LIST response normalization; dispatch stays in store.dispatch.server.ts and mapping/pricing rules stay pure so credentials remain server-only and provider formats are testable.
 - Sync and price recalculation run as admin-checked DB functions; dispatch uses the privileged client only after the caller is verified and refunds wallet orders on provider failure.
 - Read full service catalogs through stable paginated ranges in store.server.ts for both public and admin views; single Data API reads silently truncate large supplier catalogs.
+
+- Catalog sync (manual and the 6-hour cron route) lives in catalog-sync.server.ts using the privileged client after caller verification; new supplier services enter inactive, and fields listed in services.locked_fields are never overwritten so admin edits survive syncs.
+- Titles are translated once per original title in bounded AI batches (translated_at resets only when the supplier title changes); pricing precedence manual > service margin > category margin > global lives in effective_price_cents and is mirrored in gsm-mapping.ts.

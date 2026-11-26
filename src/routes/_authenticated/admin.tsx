@@ -1,17 +1,16 @@
-import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useSuspenseQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { ClipboardList, Boxes, SlidersHorizontal, Save, Pencil, ShieldCheck, Wallet, LayoutDashboard, Users, History, RefreshCw, Calculator, Send, Undo2, Ban, CheckCircle2 } from 'lucide-react';
+import { ClipboardList, Boxes, SlidersHorizontal, Save, Pencil, ShieldCheck, Wallet, LayoutDashboard, Users, History, RefreshCw, Calculator, Send, Undo2, Ban, CheckCircle2, Languages, FolderTree } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { StoreShell } from '@/components/store/shell';
 import { adminQuery, catalogQuery } from '@/lib/store.queries';
-import { saveService, updateOrderStatus, saveSettings, reviewTopup, syncGsmServices, recalcPrices, adjustBalance, setCustomerBlocked, refundOrder, resendOrder, refreshOrderStatus } from '@/lib/store.functions';
-import { serviceCategories, topupStatusLabels, money, pageHead, statusLabels, orderStatuses, type WalletTopup, type Order, type Service, type StoreSettings } from '@/lib/store';
+import { updateServices, translateServices, saveCategory, updateOrderStatus, saveSettings, reviewTopup, syncGsmServices, recalcPrices, adjustBalance, setCustomerBlocked, refundOrder, resendOrder, refreshOrderStatus } from '@/lib/store.functions';
+import { topupStatusLabels, money, pageHead, statusLabels, orderStatuses, type WalletTopup, type Order, type Service, type StoreSettings } from '@/lib/store';
 import { supabase } from '@/integrations/supabase/client';
 
-type Tab = 'resumo' | 'pedidos' | 'recargas' | 'clientes' | 'servicos' | 'ajustes' | 'registro';
-type ServiceCategory = (typeof serviceCategories)[number];
+type Tab = 'resumo' | 'pedidos' | 'recargas' | 'clientes' | 'servicos' | 'categorias' | 'ajustes' | 'registro';
 type AdminData = Extract<Awaited<ReturnType<typeof adminQuery.queryFn & {}>>, { allowed: true }>;
 type Customer = AdminData['customers'][number];
 type AuditRow = AdminData['audit'][number];
@@ -21,6 +20,7 @@ const tabs: { id: Tab; label: string; icon: typeof ClipboardList }[] = [
   { id: 'recargas', label: 'Recargas', icon: Wallet },
   { id: 'clientes', label: 'Clientes', icon: Users },
   { id: 'servicos', label: 'Serviços', icon: Boxes },
+  { id: 'categorias', label: 'Categorias', icon: FolderTree },
   { id: 'ajustes', label: 'Configurações', icon: SlidersHorizontal },
   { id: 'registro', label: 'Registro', icon: History },
 ];
@@ -55,8 +55,9 @@ function Admin() {
       {tab === 'pedidos' && <OrdersPanel orders={data.orders} customers={data.customers} />}
       {tab === 'recargas' && <TopupsPanel topups={data.topups} />}
       {tab === 'clientes' && <CustomersPanel customers={data.customers} />}
-      {tab === 'servicos' && <ServicesPanel services={data.services} settings={settings} />}
-      {tab === 'ajustes' && <SettingsPanel settings={settings} />}
+      {tab === 'servicos' && <ServicesPanel services={data.services} settings={settings} categories={data.categories} runs={data.syncRuns} />}
+      {tab === 'categorias' && <CategoriesPanel categories={data.categories} services={data.services} />}
+      {tab === 'ajustes' && <SettingsPanel settings={settings} gsm={data.gsm} runs={data.syncRuns} />}
       {tab === 'registro' && <AuditPanel audit={data.audit} />}
     </div>
   </StoreShell>;
@@ -189,84 +190,202 @@ function CustomerRow({ customer }: { customer: Customer }) {
   </form>;
 }
 
-function ServicesPanel({ services, settings }: { services: Service[]; settings: StoreSettings }) {
-  const [editing, setEditing] = useState<Service | null>(null);
-  const [q, setQ] = useState('');
+type Category = AdminData['categories'][number];
+type SyncRun = AdminData['syncRuns'][number];
+type Field = { key: string; label: string; required: boolean };
+type ServicePatch = { title?: string; description?: string; category_id?: string; active?: boolean; featured?: boolean; margin_pct?: number | null; manual_price_cents?: number | null; required_fields?: Field[]; is_new?: boolean };
+
+function useUpdate() {
+  const update = useServerFn(updateServices);
+  const refresh = useRefresh();
+  return async (ids: string[], patch: ServicePatch) => { await update({ data: { ids, patch } }); await refresh(); };
+}
+
+function SyncBar({ settings, runs }: { settings: StoreSettings; runs: SyncRun[] }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [translating, setTranslating] = useState(false);
   const sync = useServerFn(syncGsmServices);
+  const translate = useServerFn(translateServices);
   const recalc = useServerFn(recalcPrices);
   const refresh = useRefresh();
-  const term = q.trim().toLowerCase();
-  const list = services.filter(s => !term || `${s.title} ${s.group_name} ${s.brand} ${s.category}`.toLowerCase().includes(term));
+  const stopRef = useRef(false);
   async function doSync() {
     setBusy(true); setMessage('');
-    try { const r = await sync(); await refresh(); setMessage(`${r.total} serviços lidos: ${r.created} novos, ${r.updated} atualizados, ${r.hidden} ocultados.`); }
+    try { const r = await sync(); await refresh(); setMessage(`${r.total} serviços lidos: ${r.created} novos (inativos, para revisar), ${r.updated} alterados, ${r.hidden} removidos/ocultos.`); }
     catch (e) { setMessage(errMsg(e, 'Falha ao sincronizar.')); } finally { setBusy(false); }
   }
+  async function doTranslate() {
+    setTranslating(true); stopRef.current = false; let total = 0;
+    try {
+      for (;;) { const r = await translate(); total += r.translated; setMessage(`Traduzidos ${total}. Faltam ${r.remaining}.`); if (!r.remaining || !r.translated || stopRef.current) break; }
+      await refresh();
+    } catch (e) { setMessage(errMsg(e, 'Falha ao traduzir.')); } finally { setTranslating(false); }
+  }
   async function doRecalc() {
-    if (!confirm(`Recalcular todos os preços com cotação R$ ${Number(settings.usd_rate).toFixed(2)} e margem ${Number(settings.default_margin_pct)}%?`)) return;
-    setBusy(true); setMessage('');
+    if (!confirm('Recalcular todos os preços com as margens atuais?')) return;
+    setBusy(true);
     try { const r = await recalc(); await refresh(); setMessage(`${r.updated} preços recalculados.`); }
     catch (e) { setMessage(errMsg(e, 'Falha ao recalcular.')); } finally { setBusy(false); }
   }
-  return <Panel title={`Serviços (${services.filter(s => s.active).length} na loja)`} description={`Preço = custo US$ × R$ ${Number(settings.usd_rate).toFixed(2)} × (1 + margem). Margem padrão ${Number(settings.default_margin_pct)}%. ${settings.last_sync_at ? `Última sincronização: ${new Date(settings.last_sync_at).toLocaleString('pt-BR')}.` : ''}`}
-    actions={<div className="flex gap-2 flex-wrap"><Button size="sm" disabled={busy} onClick={() => void doSync()}><RefreshCw className={busy ? 'animate-spin' : ''} />Sincronizar agora</Button><Button size="sm" variant="outline" disabled={busy} onClick={() => void doRecalc()}><Calculator />Recalcular preços</Button></div>}>
-    {message && <p className="info-note mb-4 text-xs">{message}</p>}
+  const last = runs[0];
+  return <div className="mb-4">
+    <div className="flex gap-2 flex-wrap">
+      <Button size="sm" disabled={busy} onClick={() => void doSync()}><RefreshCw className={busy ? 'animate-spin' : ''} />Sincronizar agora</Button>
+      {translating ? <Button size="sm" variant="outline" onClick={() => { stopRef.current = true; }}><Languages />Parar tradução</Button>
+        : <Button size="sm" variant="outline" disabled={busy} onClick={() => void doTranslate()}><Languages />Traduzir pendentes</Button>}
+      <Button size="sm" variant="outline" disabled={busy} onClick={() => void doRecalc()}><Calculator />Recalcular preços</Button>
+    </div>
+    <p className="text-[11px] text-muted-foreground mt-2">Sincronização automática a cada 6 horas. {settings.last_sync_at ? `Última: ${new Date(settings.last_sync_at).toLocaleString('pt-BR')}.` : ''}
+      {last ? ` Último registro (${last.source === 'cron' ? 'automático' : 'manual'}): ${last.status === 'erro' ? `erro — ${last.error}` : `${last.created} novos, ${last.updated} alterados, ${last.hidden} removidos, ${last.translated} traduzidos`}.` : ''}</p>
+    {message && <p className="info-note mt-2 text-xs">{message}</p>}
+  </div>;
+}
+
+function ServicesPanel({ services, settings, categories, runs }: { services: Service[]; settings: StoreSettings; categories: Category[]; runs: SyncRun[] }) {
+  const [editing, setEditing] = useState<Service | null>(null);
+  const [q, setQ] = useState('');
+  const [cat, setCat] = useState('');
+  const [status, setStatus] = useState<'todos' | 'ativos' | 'inativos' | 'novos' | 'sem-traducao'>('todos');
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [limit, setLimit] = useState(100);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const update = useUpdate();
+  const term = q.trim().toLowerCase();
+  const list = useMemo(() => services.filter(s =>
+    (!cat || s.category_id === cat) &&
+    (status === 'todos' || (status === 'ativos' && s.active) || (status === 'inativos' && !s.active) || (status === 'novos' && s.is_new) || (status === 'sem-traducao' && !s.translated_at)) &&
+    (!term || `${s.title} ${s.original_title ?? ''} ${s.group_name} ${s.brand} ${s.provider_service_id ?? ''}`.toLowerCase().includes(term))), [services, cat, status, term]);
+  const shown = list.slice(0, limit);
+  const ids = [...selected];
+  async function run(fn: () => Promise<unknown>, ok: string) {
+    setBusy(true); setMessage('');
+    try { await fn(); setMessage(ok); } catch (e) { setMessage(errMsg(e, 'Não foi possível salvar.')); } finally { setBusy(false); }
+  }
+  const toggle = (id: string) => setSelected(prev => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const newCount = services.filter(s => s.is_new).length;
+  return <Panel title={`Serviços (${services.filter(s => s.active).length} na loja de ${services.length})`} description={`Preço = custo × R$ ${Number(settings.usd_rate).toFixed(2)} × (1 + margem). Margem do serviço vence a da categoria, que vence a global (${Number(settings.default_margin_pct)}%).${newCount ? ` ${newCount} novos aguardando revisão.` : ''}`}>
+    <SyncBar settings={settings} runs={runs} />
     {editing && <ServiceForm service={editing} onDone={() => setEditing(null)} />}
-    <input value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar serviço…" className="text-xs max-w-xs my-4" />
-    <div>{list.map(service => <div key={service.id} className="admin-row" data-inactive={!service.active}>
-      <div className="min-w-0"><h3>{service.title}</h3><p>{service.category} · {service.group_name || service.brand}{service.active ? '' : ' · oculto'}{service.margin_pct !== null ? ` · margem ${Number(service.margin_pct)}%` : ''}</p></div>
-      <span className="text-[11px] text-muted-foreground">{service.cost_usd !== null ? `US$ ${Number(service.cost_usd).toFixed(2)}` : 'manual'}</span>
-      <span className="text-xs font-bold">{money(service.price_cents)}</span>
-      <Button variant="ghost" size="icon" title={`Editar ${service.title}`} onClick={() => setEditing(service)}><Pencil /></Button>
-    </div>)}</div>
+    <div className="flex gap-2 flex-wrap items-center my-3">
+      <input value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar serviço…" className="text-xs max-w-xs" />
+      <select aria-label="Filtrar por categoria" value={cat} onChange={e => setCat(e.target.value)} className="text-xs w-auto"><option value="">Todas as categorias</option>{categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+      <select aria-label="Filtrar por status" value={status} onChange={e => setStatus(e.target.value as typeof status)} className="text-xs w-auto"><option value="todos">Todos</option><option value="ativos">Ativos</option><option value="inativos">Inativos</option><option value="novos">Novos</option><option value="sem-traducao">Sem tradução</option></select>
+      <span className="text-xs text-muted-foreground">{list.length} resultados</span>
+    </div>
+    {ids.length > 0 && <div className="flex gap-2 flex-wrap items-center info-note mb-3 text-xs">
+      <strong>{ids.length} selecionados</strong>
+      <Button size="sm" disabled={busy} onClick={() => void run(() => update(ids, { active: true }), 'Ativados.')}>Ativar</Button>
+      <Button size="sm" variant="outline" disabled={busy} onClick={() => void run(() => update(ids, { active: false }), 'Desativados.')}>Desativar</Button>
+      <Button size="sm" variant="outline" disabled={busy} onClick={() => void run(() => update(ids, { is_new: false }), 'Marcados como revisados.')}>Marcar revisado</Button>
+      <select aria-label="Mover para categoria" className="text-xs w-auto" value="" onChange={e => { const v = e.target.value; if (v) void run(() => update(ids, { category_id: v }), 'Categoria alterada.'); }}><option value="">Mover para…</option>{categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+      <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>Limpar</Button>
+    </div>}
+    {message && <p className="info-note mb-3 text-xs">{message}</p>}
+    <div className="overflow-x-auto"><table className="admin-table w-full text-xs">
+      <thead><tr><th><input type="checkbox" aria-label="Selecionar todos os exibidos" checked={shown.length > 0 && shown.every(s => selected.has(s.id))} onChange={e => setSelected(e.target.checked ? new Set([...selected, ...shown.map(s => s.id)]) : new Set())} /></th><th className="text-left">Título</th><th className="text-left">Categoria</th><th>Margem %</th><th>Custo</th><th>Preço</th><th>Ativo</th><th></th></tr></thead>
+      <tbody>{shown.map(s => <tr key={s.id} data-inactive={!s.active}>
+        <td><input type="checkbox" aria-label={`Selecionar ${s.title}`} checked={selected.has(s.id)} onChange={() => toggle(s.id)} /></td>
+        <td className="min-w-[260px]"><input key={s.title} defaultValue={s.title} aria-label="Título" className="text-xs w-full" onBlur={e => { const v = e.target.value.trim(); if (v !== s.title && v.length >= 3) void run(() => update([s.id], { title: v }), 'Título salvo.'); }} />
+          <span className="block text-[10px] text-muted-foreground truncate max-w-[360px]" title={s.original_title ?? ''}>{s.is_new && <b className="text-primary">NOVO · </b>}{s.provider_type === 'SERVER' ? 'Servidor' : 'IMEI'} · {s.original_title}</span></td>
+        <td><select aria-label="Categoria" className="text-xs w-auto" value={s.category_id ?? ''} onChange={e => void run(() => update([s.id], { category_id: e.target.value }), 'Categoria salva.')}>{categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></td>
+        <td><input key={String(s.margin_pct)} type="number" step="0.5" aria-label="Margem" placeholder="padrão" className="text-xs w-20" defaultValue={s.margin_pct ?? ''} onBlur={e => { const raw = e.target.value.trim(); const v = raw === '' ? null : Number(raw); if (v !== (s.margin_pct === null ? null : Number(s.margin_pct))) void run(() => update([s.id], { margin_pct: v }), 'Margem salva.'); }} /></td>
+        <td className="text-center whitespace-nowrap">{s.cost_usd !== null ? `US$ ${Number(s.cost_usd).toFixed(2)}` : '—'}</td>
+        <td className="text-center font-bold whitespace-nowrap">{money(s.price_cents)}{s.manual_price_cents !== null && <span className="block text-[10px] font-normal">manual</span>}</td>
+        <td className="text-center"><input type="checkbox" aria-label="Ativo" checked={s.active} onChange={e => void run(() => update([s.id], { active: e.target.checked }), e.target.checked ? 'Ativado.' : 'Desativado.')} /></td>
+        <td><Button variant="ghost" size="icon" title={`Editar ${s.title}`} onClick={() => setEditing(s)}><Pencil /></Button></td>
+      </tr>)}</tbody>
+    </table></div>
+    {list.length > limit && <div className="mt-3"><Button size="sm" variant="outline" onClick={() => setLimit(limit + 200)}>Mostrar mais ({list.length - limit})</Button></div>}
   </Panel>;
 }
 
 function ServiceForm({ service, onDone }: { service: Service; onDone: () => void }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
-  const store = useServerFn(saveService);
-  const refresh = useRefresh();
-  const synced = service.cost_usd !== null;
+  const initial = Array.isArray(service.required_fields) ? (service.required_fields as unknown as Field[]) : [];
+  const [fields, setFields] = useState<Field[]>(initial);
+  const update = useUpdate();
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setMessage('');
     const form = new FormData(event.currentTarget);
-    const marginRaw = String(form.get('margin_pct') ?? '').trim();
+    const priceRaw = String(form.get('manual_price') ?? '').trim().replace(',', '.');
+    const description = String(form.get('description') ?? '').trim();
     try {
-      await store({ data: {
-        id: service.id, title: String(form.get('title') ?? ''), description: String(form.get('description') ?? ''),
-        category: String(form.get('category') ?? 'FRP') as ServiceCategory, brand: String(form.get('brand') ?? ''),
-        price_cents: Math.round(Number(form.get('price')) * 100), delivery_time: String(form.get('delivery_time') ?? ''),
-        active: form.get('active') === 'on', featured: form.get('featured') === 'on', provider_service_id: service.provider_service_id,
-        margin_pct: marginRaw === '' ? null : Number(marginRaw),
-      } });
-      await refresh(); onDone();
+      await update([service.id], {
+        ...(description !== service.description ? { description } : {}),
+        manual_price_cents: priceRaw === '' ? null : Math.round(Number(priceRaw) * 100),
+        ...(JSON.stringify(fields) !== JSON.stringify(initial) ? { required_fields: fields.filter(f => f.key && f.label) } : {}),
+      });
+      onDone();
     } catch (e) { setMessage(errMsg(e, 'Não foi possível salvar o serviço.')); }
     finally { setBusy(false); }
   }
   return <form onSubmit={submit} className="form-stack bg-card border p-5 rounded-lg mb-4">
-    <div className="eyebrow">Editando serviço</div>
-    <div className="form-field"><label htmlFor="title">Nome</label><input id="title" name="title" required minLength={3} maxLength={120} defaultValue={service.title} /></div>
-    <div className="two-fields">
-      <div className="form-field"><label htmlFor="category">Categoria</label><select id="category" name="category" defaultValue={service.category}>{serviceCategories.map(v => <option key={v} value={v}>{v}</option>)}</select></div>
-      <div className="form-field"><label htmlFor="brand">Marca</label><input id="brand" name="brand" required maxLength={60} defaultValue={service.brand} /></div>
+    <div className="eyebrow">Editando: {service.title}</div>
+    <p className="text-[11px] text-muted-foreground m-0">Original: {service.original_title}{service.locked_fields.length ? ` · protegido da sincronização: ${service.locked_fields.join(', ')}` : ''}</p>
+    <div className="form-field"><label htmlFor="description">Descrição (PT-BR)</label><textarea id="description" name="description" rows={3} maxLength={1500} defaultValue={service.description} /></div>
+    <div className="form-field"><label htmlFor="manual_price">Preço manual (R$) <span className="text-muted-foreground font-normal">vazio = calculado pela margem</span></label><input id="manual_price" name="manual_price" type="number" min="1" step="0.01" defaultValue={service.manual_price_cents !== null ? service.manual_price_cents / 100 : ''} /></div>
+    <div className="form-field"><label>Campos que o cliente preenche</label>
+      {fields.map((f, i) => <div key={i} className="flex gap-2 items-center mb-1">
+        <input aria-label="Chave" className="text-xs w-32" value={f.key} placeholder="IMEI ou custom:nome" onChange={e => setFields(fields.map((x, j) => j === i ? { ...x, key: e.target.value } : x))} />
+        <input aria-label="Rótulo" className="text-xs flex-1" value={f.label} placeholder="Texto mostrado ao cliente" onChange={e => setFields(fields.map((x, j) => j === i ? { ...x, label: e.target.value } : x))} />
+        <label className="checkbox-label text-xs"><input type="checkbox" checked={f.required} onChange={e => setFields(fields.map((x, j) => j === i ? { ...x, required: e.target.checked } : x))} />Obrigatório</label>
+        <Button type="button" size="sm" variant="ghost" onClick={() => setFields(fields.filter((_, j) => j !== i))}>Remover</Button>
+      </div>)}
+      <Button type="button" size="sm" variant="outline" disabled={fields.length >= 10} onClick={() => setFields([...fields, { key: '', label: '', required: true }])}>Adicionar campo</Button>
     </div>
-    <div className="two-fields">
-      {synced ? <div className="form-field"><label htmlFor="margin_pct">Margem própria (%) <span className="text-muted-foreground font-normal">vazio = padrão</span></label><input id="margin_pct" name="margin_pct" type="number" step="0.5" min="-50" max="1000" defaultValue={service.margin_pct ?? ''} /><input type="hidden" name="price" value={service.price_cents / 100} /></div>
-        : <div className="form-field"><label htmlFor="price">Preço (R$)</label><input id="price" name="price" type="number" min="1" step="0.01" required defaultValue={service.price_cents / 100} /></div>}
-      <div className="form-field"><label htmlFor="delivery_time">Prazo</label><input id="delivery_time" name="delivery_time" required maxLength={80} defaultValue={service.delivery_time} /></div>
-    </div>
-    <div className="form-field"><label htmlFor="description">Descrição</label><textarea id="description" name="description" rows={3} maxLength={1500} defaultValue={service.description} /></div>
-    <label className="checkbox-label"><input type="checkbox" name="active" defaultChecked={service.active} /><span>Visível na loja</span></label>
-    <label className="checkbox-label"><input type="checkbox" name="featured" defaultChecked={service.featured} /><span>Destaque</span></label>
     {message && <p className="text-[11px] text-destructive m-0">{message}</p>}
     <div className="flex gap-2"><Button type="submit" disabled={busy}><Save />{busy ? 'Salvando…' : 'Salvar'}</Button><Button type="button" variant="outline" onClick={onDone}>Cancelar</Button></div>
   </form>;
 }
 
-function SettingsPanel({ settings }: { settings: StoreSettings }) {
+function CategoriesPanel({ categories, services }: { categories: Category[]; services: Service[] }) {
+  const [editing, setEditing] = useState<Partial<Category> | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const store = useServerFn(saveCategory);
+  const refresh = useRefresh();
+  const counts = useMemo(() => { const m = new Map<string, number>(); services.forEach(s => s.category_id && m.set(s.category_id, (m.get(s.category_id) ?? 0) + 1)); return m; }, [services]);
+  async function save(c: Partial<Category>) {
+    setBusy(true); setMessage('');
+    try {
+      await store({ data: { ...(c.id ? { id: c.id } : {}), name: c.name ?? '', slug: c.slug ?? '', sort_order: Number(c.sort_order ?? 100), icon: c.icon ?? '', parent_id: c.parent_id || null, margin_pct: c.margin_pct === null || c.margin_pct === undefined || String(c.margin_pct) === '' ? null : Number(c.margin_pct) } });
+      await refresh(); setEditing(null); setMessage('Categoria salva.');
+    } catch (e) { setMessage(errMsg(e, 'Não foi possível salvar.')); } finally { setBusy(false); }
+  }
+  const sorted = [...categories].sort((a, b) => a.sort_order - b.sort_order);
+  function move(c: Category, dir: -1 | 1) {
+    const i = sorted.findIndex(x => x.id === c.id); const other = sorted[i + dir]; if (!other) return;
+    void (async () => { await save({ ...c, sort_order: other.sort_order }); await save({ ...other, sort_order: c.sort_order === other.sort_order ? c.sort_order + dir * -1 : c.sort_order }); })();
+  }
+  return <Panel title="Categorias" description="Organize a loja. A margem da categoria vale para os serviços sem margem própria." actions={<Button size="sm" onClick={() => setEditing({ name: '', slug: '', sort_order: (sorted.at(-1)?.sort_order ?? 0) + 10, icon: '', parent_id: null, margin_pct: null })}>Nova categoria</Button>}>
+    {message && <p className="info-note mb-3 text-xs">{message}</p>}
+    {editing && <form className="form-stack bg-card border p-5 rounded-lg mb-4" onSubmit={e => { e.preventDefault(); void save(editing); }}>
+      <div className="two-fields">
+        <div className="form-field"><label htmlFor="cat-name">Nome</label><input id="cat-name" required minLength={2} maxLength={60} value={editing.name ?? ''} onChange={e => setEditing({ ...editing, name: e.target.value, ...(editing.id ? {} : { slug: e.target.value.normalize('NFD').replace(/[^\w\s-]/g, '').trim().toLowerCase().replace(/\s+/g, '-').slice(0, 40) }) })} /></div>
+        <div className="form-field"><label htmlFor="cat-slug">Identificador</label><input id="cat-slug" required pattern="[a-z0-9-]{2,40}" value={editing.slug ?? ''} onChange={e => setEditing({ ...editing, slug: e.target.value })} /></div>
+      </div>
+      <div className="two-fields">
+        <div className="form-field"><label htmlFor="cat-parent">Categoria pai</label><select id="cat-parent" value={editing.parent_id ?? ''} onChange={e => setEditing({ ...editing, parent_id: e.target.value || null })}><option value="">Nenhuma</option>{categories.filter(c => c.id !== editing.id).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
+        <div className="form-field"><label htmlFor="cat-margin">Margem (%) <span className="text-muted-foreground font-normal">vazio = global</span></label><input id="cat-margin" type="number" step="0.5" value={editing.margin_pct ?? ''} onChange={e => setEditing({ ...editing, margin_pct: e.target.value === '' ? null : Number(e.target.value) })} /></div>
+      </div>
+      <div className="two-fields">
+        <div className="form-field"><label htmlFor="cat-order">Ordem</label><input id="cat-order" type="number" min="0" value={editing.sort_order ?? 100} onChange={e => setEditing({ ...editing, sort_order: Number(e.target.value) })} /></div>
+        <div className="form-field"><label htmlFor="cat-icon">Ícone (nome)</label><input id="cat-icon" maxLength={30} value={editing.icon ?? ''} onChange={e => setEditing({ ...editing, icon: e.target.value })} /></div>
+      </div>
+      <div className="flex gap-2"><Button type="submit" disabled={busy}><Save />Salvar</Button><Button type="button" variant="outline" onClick={() => setEditing(null)}>Cancelar</Button></div>
+    </form>}
+    <div>{sorted.map((c, i) => <div key={c.id} className="admin-row">
+      <div className="min-w-0"><h3>{c.parent_id ? '↳ ' : ''}{c.name}</h3><p>{counts.get(c.id) ?? 0} serviços{c.margin_pct !== null ? ` · margem ${Number(c.margin_pct)}%` : ''}</p></div>
+      <div className="flex gap-1"><Button size="sm" variant="ghost" disabled={busy || i === 0} onClick={() => move(c, -1)} aria-label="Subir">↑</Button><Button size="sm" variant="ghost" disabled={busy || i === sorted.length - 1} onClick={() => move(c, 1)} aria-label="Descer">↓</Button>
+      <Button variant="ghost" size="icon" title={`Editar ${c.name}`} onClick={() => setEditing(c)}><Pencil /></Button></div>
+    </div>)}</div>
+  </Panel>;
+}
+
+function SettingsPanel({ settings, gsm, runs }: { settings: StoreSettings; gsm: AdminData['gsm']; runs: SyncRun[] }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const store = useServerFn(saveSettings);
@@ -280,18 +399,22 @@ function SettingsPanel({ settings }: { settings: StoreSettings }) {
         whatsapp: String(form.get('whatsapp') ?? '').replace(/\D/g, ''), telegram: String(form.get('telegram') ?? ''),
         demo_mode: form.get('demo_mode') === 'on',
         usd_rate: Number(String(form.get('usd_rate')).replace(',', '.')), default_margin_pct: Number(String(form.get('default_margin_pct')).replace(',', '.')),
+        rounding: String(form.get('rounding') ?? 'none') as 'none' | '90' | 'inteiro',
       } });
       await refresh();
-      setMessage('Salvo. Se mudou cotação ou margem, use "Recalcular preços" em Serviços.');
+      setMessage('Salvo. Os preços foram recalculados.');
     } catch (e) { setMessage(errMsg(e, 'Não foi possível salvar.')); }
     finally { setBusy(false); }
   }
   return <Panel title="Configurações" description="Preços, PIX e canais de atendimento.">
+    <p className="info-note mb-4 text-xs">Saldo no GSM Global Server: {gsm && 'credit' in gsm ? `${gsm.currency} ${gsm.credit.toFixed(2)}` : gsm && 'error' in gsm ? `indisponível (${gsm.error})` : '—'}</p>
+    <SyncBar settings={settings} runs={runs} />
     <form onSubmit={submit} className="form-stack settings-form">
       <div className="two-fields">
         <div className="form-field"><label htmlFor="usd_rate">Cotação do dólar (R$)</label><input id="usd_rate" name="usd_rate" type="number" step="0.01" min="0.5" max="50" required defaultValue={Number(settings.usd_rate)} /></div>
         <div className="form-field"><label htmlFor="default_margin_pct">Margem de lucro padrão (%)</label><input id="default_margin_pct" name="default_margin_pct" type="number" step="0.5" min="0" max="1000" required defaultValue={Number(settings.default_margin_pct)} /></div>
       </div>
+      <div className="form-field"><label htmlFor="rounding">Arredondamento do preço</label><select id="rounding" name="rounding" defaultValue={settings.rounding}><option value="none">Sem arredondamento</option><option value="90">Terminar em ,90</option><option value="inteiro">Real inteiro acima</option></select></div>
       <div className="form-field"><label htmlFor="pix_key">Chave PIX</label><input id="pix_key" name="pix_key" required maxLength={200} defaultValue={settings.pix_key} /></div>
       <div className="form-field"><label htmlFor="pix_recipient">Nome do favorecido</label><input id="pix_recipient" name="pix_recipient" required maxLength={150} defaultValue={settings.pix_recipient} /></div>
       <div className="two-fields">
