@@ -1,46 +1,50 @@
 /**
- * Integração GSMServices (painel DHRU Fusion, API v6.1).
- * Só roda no servidor: usa os segredos GSM_API_URL, GSM_API_USERNAME e GSM_API_KEY.
+ * GSM Global Server: endpoint Fusion com autenticação gerenciada pelo conector.
+ * Só roda no servidor; nenhuma credencial é enviada ao navegador.
  * Ações usadas: accountinfo, imeiservicelist, placeimeiorder, getimeiorder.
  */
 import { categorizeService, detectBrand, type ProviderField } from './gsm-mapping';
 
 type DhruResponse = { SUCCESS?: Array<Record<string, unknown>>; ERROR?: Array<{ MESSAGE?: string; FULL_DESCRIPTION?: string }> };
 
-function config() {
-  const url = process.env['GSM_API_URL'];
-  const username = process.env['GSM_API_USERNAME'];
-  const key = process.env['GSM_API_KEY'];
-  if (!url || !username || !key) throw new Error('A integração com a GSMServices não está configurada.');
-  return { url: url.replace(/\/+$/, ''), username, key };
-}
+const GATEWAY_URL = 'https://connector-gateway.lovable.dev/udc_gsm_global_server/api/fusion';
 
 const b64 = (s: string) => btoa(unescape(encodeURIComponent(s)));
-const xmlEscape = (s: string) => s.replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c] as string));
-
 async function call(action: string, params?: Record<string, string>): Promise<Record<string, unknown>> {
-  const { url, username, key } = config();
-  const body = new URLSearchParams({ username, apiaccesskey: key, action, requestformat: 'JSON' });
-  if (params) {
-    const xml = '<PARAMETERS>' + Object.entries(params).map(([k, v]) => `<${k}>${xmlEscape(v)}</${k}>`).join('') + '</PARAMETERS>';
-    body.set('parameters', b64(xml));
+  const gatewayKey = process.env['LOVABLE_API_KEY'];
+  const connectionKey = process.env['UDC_GSM_GLOBAL_SERVER_API_KEY'];
+  if (!gatewayKey || !connectionKey) throw new Error('A conexão com o GSM Global Server não está configurada.');
+  const body = new URLSearchParams({ action, ...params });
+  const res = await fetch(GATEWAY_URL, {
+    method: 'POST', body, redirect: 'manual',
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json',
+      Authorization: `Bearer ${gatewayKey}`, 'X-Connection-Api-Key': connectionKey,
+    },
+  });
+  if (!res.ok) {
+    // Preserve the provider error while removing any echoed credentials.
+    const detail = (await res.text()).replaceAll(gatewayKey, '[oculto]').replaceAll(connectionKey, '[oculto]');
+    console.error('GSM Global Server', res.status, detail);
+    throw new Error(`GSM Global Server respondeu ${res.status}: ${detail}`);
   }
-  const res = await fetch(`${url}/api/index.php`, { method: 'POST', body, headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
-  if (!res.ok) throw new Error(`GSMServices respondeu ${res.status}.`);
   const json = (await res.json()) as DhruResponse;
   if (json.ERROR?.length) {
     const e = json.ERROR[0];
-    throw new Error(`GSMServices: ${e?.MESSAGE ?? 'erro'}${e?.FULL_DESCRIPTION ? ` — ${e.FULL_DESCRIPTION}` : ''}`);
+    throw new Error(`GSM Global Server: ${e?.MESSAGE ?? 'erro'}${e?.FULL_DESCRIPTION ? ` — ${e.FULL_DESCRIPTION}` : ''}`);
   }
   const ok = json.SUCCESS?.[0];
-  if (!ok) throw new Error('Resposta inesperada da GSMServices.');
+  if (!ok) throw new Error('Resposta inesperada do GSM Global Server.');
   return ok;
 }
 
 export async function getAccountInfo() {
   const ok = await call('accountinfo');
-  const info = (ok['AccountInfo'] ?? ok['AccoutInfo'] ?? {}) as { credit?: string; currency?: string };
-  return { credit: Number(info.credit ?? 0), currency: info.currency ?? 'USD' };
+  const list = (ok['LIST'] ?? ok) as Record<string, unknown>;
+  const info = (list['AccountInfo'] ?? list['AccoutInfo'] ?? {}) as { credit?: string; balance?: string; currency?: string };
+  const credit = Number(info.credit ?? info.balance);
+  if (!Number.isFinite(credit)) throw new Error('Saldo inválido retornado pelo GSM Global Server.');
+  return { credit, currency: info.currency ?? 'USD' };
 }
 
 const clean = (s: unknown) => String(s ?? '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
@@ -52,11 +56,13 @@ export type SyncItem = {
 
 export async function fetchServiceList(): Promise<SyncItem[]> {
   const ok = await call('imeiservicelist');
-  const list = (ok['LIST'] ?? {}) as Record<string, { GROUPNAME?: string; SERVICES?: Record<string, Record<string, unknown>> }>;
+  const list = (ok['LIST'] ?? {}) as Record<string, Record<string, unknown>>;
   const items: SyncItem[] = [];
   for (const group of Object.values(list)) {
-    const groupName = clean(group.GROUPNAME);
-    for (const s of Object.values(group.SERVICES ?? {})) {
+    // Global Server returns a flat list; also accept grouped Fusion responses.
+    const services = group['SERVICEID'] ? [group] : Object.values((group['SERVICES'] ?? {}) as Record<string, Record<string, unknown>>);
+    for (const s of services) {
+      const groupName = clean(s['GROUPNAME'] ?? group['GROUPNAME']);
       const type = String(s['SERVICETYPE'] ?? 'IMEI');
       const title = clean(s['SERVICENAME']).slice(0, 120);
       const cost = Number(s['CREDIT']);
@@ -78,6 +84,7 @@ export async function fetchServiceList(): Promise<SyncItem[]> {
       });
     }
   }
+  if (!items.length) throw new Error('O fornecedor não retornou serviços com preço válido; o catálogo existente foi preservado.');
   return items;
 }
 
@@ -92,16 +99,20 @@ export async function submitProviderOrder(providerServiceId: string, fields: Rec
   if (Object.keys(custom).length) params['CUSTOMFIELD'] = b64(JSON.stringify(custom));
   if (!params['IMEI']) params['QNT'] = '1';
   const ok = await call('placeimeiorder', params);
-  const id = String(ok['REFERENCEID'] ?? ok['ID'] ?? '');
-  if (!id) throw new Error('A GSMServices não devolveu o número do pedido.');
+  const list = (ok['LIST'] ?? ok) as Record<string, unknown>;
+  const id = String(list['REFERENCEID'] ?? list['ID'] ?? '');
+  if (!id) throw new Error('O GSM Global Server não devolveu o número do pedido.');
   return { providerOrderId: id };
 }
 
 /** DHRU: STATUS 0/1 = aguardando/processando, 3 = rejeitado, 4 = concluído. */
 export async function getProviderOrderStatus(providerOrderId: string) {
   const ok = await call('getimeiorder', { ID: providerOrderId });
-  const code = String(ok['STATUS'] ?? '');
-  const result = clean(ok['CODE'] ?? ok['COMMENTS'] ?? '');
-  const status = code === '4' ? 'completed' : code === '3' ? 'failed' : code === '1' ? 'processing' : 'pending';
+  const list = (ok['LIST'] ?? ok) as Record<string, unknown>;
+  const code = String(list['STATUS'] ?? '').toUpperCase();
+  const result = clean(list['CODE'] ?? list['RESULT'] ?? list['COMMENTS'] ?? '');
+  const status = ['4', 'COMPLETED', 'SUCCESS'].includes(code) ? 'completed'
+    : ['3', 'REJECTED', 'FAILED', 'CANCELLED'].includes(code) ? 'failed'
+    : ['1', 'PROCESSING', 'IN_PROGRESS'].includes(code) ? 'processing' : 'pending';
   return { status: status as 'pending' | 'processing' | 'completed' | 'failed', result };
 }

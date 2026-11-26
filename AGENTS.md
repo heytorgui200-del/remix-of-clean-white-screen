@@ -35,8 +35,8 @@ use the editor.
 - Keep role membership in the protected role table and verify it on every administrative mutation; no browser value grants administrator access.
 - Store receipts in a private bucket with owner/admin policies and link them through an authenticated RPC; payment evidence must not be public.
 - Keep every customer upload path prefixed with that customer's own id, since the linking RPC accepts a receipt only when its first path segment matches the caller; a different prefix makes the upload useless even when the bucket policy allows it.
-- Keep future provider code in a server-only adapter with no active API calls; manual payment confirmation remains the order fulfillment boundary.
+- Keep provider calls server-only and preserve demonstration mode and payment confirmation before dispatch; connecting a supplier must not enable paid orders.
 - Define visual tokens and reusable layout classes in the global stylesheet; controls use the shared Button component.
 
-- GSMServices (DHRU) calls live only in src/lib/gsm-provider.server.ts and dispatch in store.dispatch.server.ts; pure mapping/pricing rules in gsm-mapping.ts mirror the DB calc_price_cents so tests cover the formula.
+- GSM Global Server Fusion calls live only in gsm-provider.server.ts through the linked connector gateway with direct form parameters and LIST response normalization; dispatch stays in store.dispatch.server.ts and mapping/pricing rules stay pure so credentials remain server-only and provider formats are testable.
 - Sync and price recalculation run as admin-checked DB functions; dispatch uses the privileged client only after the caller is verified and refunds wallet orders on provider failure.
