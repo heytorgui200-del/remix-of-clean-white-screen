@@ -28,3 +28,14 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+## Application architecture
+- Keep public catalog reads in a public server function and authenticated order/admin operations behind generated auth middleware; this prevents private data from leaking during SSR.
+- Use the database order RPC to snapshot service price and delivery time atomically; client-supplied amounts are never trusted.
+- Keep role membership in the protected role table and verify it on every administrative mutation; no browser value grants administrator access.
+- Store receipts in a private bucket with owner/admin policies and link them through an authenticated RPC; payment evidence must not be public.
+- Keep every customer upload path prefixed with that customer's own id, since the linking RPC accepts a receipt only when its first path segment matches the caller; a different prefix makes the upload useless even when the bucket policy allows it.
+- Keep future provider code in a server-only adapter with no active API calls; manual payment confirmation remains the order fulfillment boundary.
+- Define visual tokens and reusable layout classes in the global stylesheet; controls use the shared Button component.
+
+- GSMServices (DHRU) calls live only in src/lib/gsm-provider.server.ts and dispatch in store.dispatch.server.ts; pure mapping/pricing rules in gsm-mapping.ts mirror the DB calc_price_cents so tests cover the formula.
+- Sync and price recalculation run as admin-checked DB functions; dispatch uses the privileged client only after the caller is verified and refunds wallet orders on provider failure.

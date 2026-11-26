@@ -1,0 +1,15 @@
+# Loja GSM e FRP
+
+- [x] Aplicar nome QuebrouFRP, perfis com nome e PIX demonstrativo sem cobrança real.
+- [x] Criar identidade escura azul e verde e páginas Início, Loja, Como Funciona e Suporte.
+- [x] Ativar armazenamento, acesso de clientes e administração protegida.
+- [x] Criar catálogo editável, pedidos com observações e instruções de PIX.
+- [x] Mostrar histórico e status; permitir envio e análise de comprovante.
+- [x] Preparar ponto de integração comentado para GSM Services, sem chamar a API.
+- [x] Validar fluxo de compra e visual em celular e desktop.
+- [x] Manter PIX de teste e contatos sem dados reais, conforme solicitado.
+- [x] Liberar administrador para heytor.gui200@gmail.com após confirmar o e-mail.
+- [x] Visual claro igual à foto (fundo branco, catálogo denso com lateral de categorias) e carteira com saldo, recarga via PIX e pagamento com saldo.
+- [x] Responder ao usuário qual é um bom próximo passo após o remix.
+- [x] Sincronizar 294 serviços da GSMServices com cotação e margem; painel admin completo; envio automático de pedidos pagos com saldo.
+- [ ] Envio real à GSMServices: aguarda desligar o modo demonstração (chave PIX real) e crédito na conta GSMServices.

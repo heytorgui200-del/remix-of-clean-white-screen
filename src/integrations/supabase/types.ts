@@ -1,0 +1,657 @@
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
+export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "14.18"
+  }
+  public: {
+    Tables: {
+      admin_audit_log: {
+        Row: {
+          action: string
+          actor_id: string | null
+          created_at: string
+          details: Json
+          id: string
+        }
+        Insert: {
+          action: string
+          actor_id?: string | null
+          created_at?: string
+          details?: Json
+          id?: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          created_at?: string
+          details?: Json
+          id?: string
+        }
+        Relationships: []
+      }
+      orders: {
+        Row: {
+          admin_note: string
+          code: string
+          created_at: string
+          delivery_time: string
+          device_info: string
+          id: string
+          is_demo: boolean
+          notes: string
+          payment_method: string
+          price_cents: number
+          provider_fields: Json
+          provider_order_id: string | null
+          provider_result: string
+          provider_status: string
+          provider_submitted_at: string | null
+          receipt_path: string | null
+          refunded: boolean
+          service_id: string
+          service_title: string
+          status: string
+          user_id: string
+        }
+        Insert: {
+          admin_note?: string
+          code?: string
+          created_at?: string
+          delivery_time?: string
+          device_info?: string
+          id?: string
+          is_demo?: boolean
+          notes?: string
+          payment_method?: string
+          price_cents: number
+          provider_fields?: Json
+          provider_order_id?: string | null
+          provider_result?: string
+          provider_status?: string
+          provider_submitted_at?: string | null
+          receipt_path?: string | null
+          refunded?: boolean
+          service_id: string
+          service_title: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          admin_note?: string
+          code?: string
+          created_at?: string
+          delivery_time?: string
+          device_info?: string
+          id?: string
+          is_demo?: boolean
+          notes?: string
+          payment_method?: string
+          price_cents?: number
+          provider_fields?: Json
+          provider_order_id?: string | null
+          provider_result?: string
+          provider_status?: string
+          provider_submitted_at?: string | null
+          receipt_path?: string | null
+          refunded?: boolean
+          service_id?: string
+          service_title?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "orders_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "services"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      profiles: {
+        Row: {
+          blocked: boolean
+          created_at: string
+          display_name: string
+          id: string
+        }
+        Insert: {
+          blocked?: boolean
+          created_at?: string
+          display_name?: string
+          id: string
+        }
+        Update: {
+          blocked?: boolean
+          created_at?: string
+          display_name?: string
+          id?: string
+        }
+        Relationships: []
+      }
+      services: {
+        Row: {
+          active: boolean
+          brand: string
+          category: string
+          cost_usd: number | null
+          created_at: string
+          delivery_time: string
+          description: string
+          featured: boolean
+          group_name: string
+          id: string
+          margin_pct: number | null
+          price_cents: number
+          provider_service_id: string | null
+          provider_type: string | null
+          required_fields: Json
+          synced_at: string | null
+          title: string
+        }
+        Insert: {
+          active?: boolean
+          brand?: string
+          category: string
+          cost_usd?: number | null
+          created_at?: string
+          delivery_time?: string
+          description?: string
+          featured?: boolean
+          group_name?: string
+          id?: string
+          margin_pct?: number | null
+          price_cents: number
+          provider_service_id?: string | null
+          provider_type?: string | null
+          required_fields?: Json
+          synced_at?: string | null
+          title: string
+        }
+        Update: {
+          active?: boolean
+          brand?: string
+          category?: string
+          cost_usd?: number | null
+          created_at?: string
+          delivery_time?: string
+          description?: string
+          featured?: boolean
+          group_name?: string
+          id?: string
+          margin_pct?: number | null
+          price_cents?: number
+          provider_service_id?: string | null
+          provider_type?: string | null
+          required_fields?: Json
+          synced_at?: string | null
+          title?: string
+        }
+        Relationships: []
+      }
+      store_settings: {
+        Row: {
+          default_margin_pct: number
+          demo_mode: boolean
+          id: number
+          last_sync_at: string | null
+          pix_key: string
+          pix_recipient: string
+          telegram: string
+          usd_rate: number
+          whatsapp: string
+        }
+        Insert: {
+          default_margin_pct?: number
+          demo_mode?: boolean
+          id?: number
+          last_sync_at?: string | null
+          pix_key?: string
+          pix_recipient?: string
+          telegram?: string
+          usd_rate?: number
+          whatsapp?: string
+        }
+        Update: {
+          default_margin_pct?: number
+          demo_mode?: boolean
+          id?: number
+          last_sync_at?: string | null
+          pix_key?: string
+          pix_recipient?: string
+          telegram?: string
+          usd_rate?: number
+          whatsapp?: string
+        }
+        Relationships: []
+      }
+      user_roles: {
+        Row: {
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
+      wallet_topups: {
+        Row: {
+          admin_note: string
+          amount_cents: number
+          code: string
+          created_at: string
+          id: string
+          is_demo: boolean
+          receipt_path: string | null
+          reviewed_at: string | null
+          status: string
+          user_id: string
+        }
+        Insert: {
+          admin_note?: string
+          amount_cents: number
+          code?: string
+          created_at?: string
+          id?: string
+          is_demo?: boolean
+          receipt_path?: string | null
+          reviewed_at?: string | null
+          status?: string
+          user_id: string
+        }
+        Update: {
+          admin_note?: string
+          amount_cents?: number
+          code?: string
+          created_at?: string
+          id?: string
+          is_demo?: boolean
+          receipt_path?: string | null
+          reviewed_at?: string | null
+          status?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      wallet_transactions: {
+        Row: {
+          amount_cents: number
+          created_at: string
+          description: string
+          id: string
+          kind: string
+          order_id: string | null
+          topup_id: string | null
+          user_id: string
+        }
+        Insert: {
+          amount_cents: number
+          created_at?: string
+          description?: string
+          id?: string
+          kind: string
+          order_id?: string | null
+          topup_id?: string | null
+          user_id: string
+        }
+        Update: {
+          amount_cents?: number
+          created_at?: string
+          description?: string
+          id?: string
+          kind?: string
+          order_id?: string | null
+          topup_id?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wallet_transactions_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wallet_transactions_topup_id_fkey"
+            columns: ["topup_id"]
+            isOneToOne: false
+            referencedRelation: "wallet_topups"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      wallets: {
+        Row: {
+          balance_cents: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          balance_cents?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          balance_cents?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      admin_adjust_balance: {
+        Args: { _amount_cents: number; _reason: string; _user_id: string }
+        Returns: number
+      }
+      admin_list_customers: {
+        Args: never
+        Returns: {
+          balance_cents: number
+          blocked: boolean
+          created_at: string
+          display_name: string
+          email: string
+          id: string
+          orders_count: number
+        }[]
+      }
+      admin_recalc_prices: { Args: never; Returns: number }
+      admin_set_blocked: {
+        Args: { _blocked: boolean; _user_id: string }
+        Returns: undefined
+      }
+      admin_sync_services: { Args: { _items: Json }; Returns: Json }
+      calc_price_cents: {
+        Args: { _cost: number; _margin: number; _rate: number }
+        Returns: number
+      }
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
+      is_admin_or_service: { Args: never; Returns: boolean }
+      log_admin_action: {
+        Args: { _action: string; _details: Json }
+        Returns: undefined
+      }
+      place_order_v2: {
+        Args: {
+          _authorized: boolean
+          _fields: Json
+          _method: string
+          _notes: string
+          _service_id: string
+        }
+        Returns: {
+          admin_note: string
+          code: string
+          created_at: string
+          delivery_time: string
+          device_info: string
+          id: string
+          is_demo: boolean
+          notes: string
+          payment_method: string
+          price_cents: number
+          provider_fields: Json
+          provider_order_id: string | null
+          provider_result: string
+          provider_status: string
+          provider_submitted_at: string | null
+          receipt_path: string | null
+          refunded: boolean
+          service_id: string
+          service_title: string
+          status: string
+          user_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "orders"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      refund_order: {
+        Args: { _order_id: string; _reason: string }
+        Returns: {
+          admin_note: string
+          code: string
+          created_at: string
+          delivery_time: string
+          device_info: string
+          id: string
+          is_demo: boolean
+          notes: string
+          payment_method: string
+          price_cents: number
+          provider_fields: Json
+          provider_order_id: string | null
+          provider_result: string
+          provider_status: string
+          provider_submitted_at: string | null
+          receipt_path: string | null
+          refunded: boolean
+          service_id: string
+          service_title: string
+          status: string
+          user_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "orders"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      request_topup: {
+        Args: { _amount_cents: number }
+        Returns: {
+          admin_note: string
+          amount_cents: number
+          code: string
+          created_at: string
+          id: string
+          is_demo: boolean
+          receipt_path: string | null
+          reviewed_at: string | null
+          status: string
+          user_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "wallet_topups"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      review_topup: {
+        Args: { _admin_note?: string; _approve: boolean; _topup_id: string }
+        Returns: {
+          admin_note: string
+          amount_cents: number
+          code: string
+          created_at: string
+          id: string
+          is_demo: boolean
+          receipt_path: string | null
+          reviewed_at: string | null
+          status: string
+          user_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "wallet_topups"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      submit_receipt: {
+        Args: { _order_id: string; _path: string }
+        Returns: undefined
+      }
+      submit_topup_receipt: {
+        Args: { _path: string; _topup_id: string }
+        Returns: undefined
+      }
+    }
+    Enums: {
+      app_role: "admin" | "user"
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+}
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never) = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never) = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  public: {
+    Enums: {
+      app_role: ["admin", "user"],
+    },
+  },
+} as const

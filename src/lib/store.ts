@@ -1,0 +1,71 @@
+import { z } from 'zod';
+import type { Tables } from '@/integrations/supabase/types';
+
+export type Service = Tables<'services'>;
+export type Order = Tables<'orders'>;
+export type StoreSettings = Tables<'store_settings'>;
+export type Wallet = Tables<'wallets'>;
+export type WalletTopup = Tables<'wallet_topups'>;
+export type WalletTransaction = Tables<'wallet_transactions'>;
+export const categories = ['Todos', 'FRP', 'Desbloqueio', 'Aluguel', 'Licenças', 'Consultas'] as const;
+export const serviceCategories = ['FRP', 'Desbloqueio', 'Aluguel', 'Licenças', 'Consultas'] as const;
+export const orderStatuses = ['aguardando_pagamento', 'em_analise', 'em_andamento', 'concluido', 'cancelado'] as const;
+export const statusLabels: Record<string, string> = {
+  aguardando_pagamento: 'Aguardando pagamento', em_analise: 'Comprovante em análise',
+  em_andamento: 'Em andamento', concluido: 'Concluído', cancelado: 'Cancelado',
+};
+export const topupStatusLabels: Record<string, string> = {
+  aguardando_pagamento: 'Aguardando PIX', em_analise: 'Comprovante em análise',
+  aprovado: 'Crédito liberado', rejeitado: 'Recusada',
+};
+export const money = (cents: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(cents / 100);
+export type { ProviderField } from './gsm-mapping';
+export const orderSchema = z.object({
+  serviceId: z.string().uuid(),
+  fields: z.record(z.string().max(80), z.string().trim().max(300)).default({}),
+  notes: z.string().trim().max(1500), authorized: z.literal(true, { error: 'Confirme a autorização do proprietário.' }),
+  paymentMethod: z.enum(['pix', 'carteira']).default('pix'),
+});
+/** Campos que o cliente preenche no pedido; serviços sem campos pedem só o modelo/usuário. */
+export function serviceFields(service: Pick<Service, 'required_fields'>): import('./gsm-mapping').ProviderField[] {
+  const list = Array.isArray(service.required_fields) ? (service.required_fields as unknown as import('./gsm-mapping').ProviderField[]) : [];
+  return list.length ? list : [{ key: 'device', label: 'Modelo do aparelho ou usuário', required: true }];
+}
+export const topupSchema = z.object({
+  amountCents: z.number().int().min(500, 'Valor mínimo de R$ 5,00.').max(1000000, 'Valor máximo de R$ 10.000,00.'),
+});
+export const serviceSchema = z.object({
+  id: z.string().uuid().optional(), title: z.string().trim().min(3).max(120), description: z.string().trim().max(1500),
+  category: z.enum(serviceCategories), brand: z.string().trim().min(1).max(60),
+  price_cents: z.number().int().min(100).max(10000000), delivery_time: z.string().trim().min(1).max(80),
+  active: z.boolean(), featured: z.boolean(), provider_service_id: z.string().trim().max(100).nullable(),
+  margin_pct: z.number().min(-50).max(1000).nullable().default(null),
+});
+export const settingsSchema = z.object({
+  pix_key: z.string().trim().min(3).max(200), pix_recipient: z.string().trim().min(3).max(150),
+  whatsapp: z.string().regex(/^\d{0,15}$/), telegram: z.string().regex(/^@?[a-zA-Z0-9_]{0,50}$/), demo_mode: z.boolean(),
+  usd_rate: z.number().min(0.5).max(50), default_margin_pct: z.number().min(0).max(1000),
+});
+export function filterServices(services: Service[], category: string, query: string, brand = '') {
+  const term = query.trim().toLocaleLowerCase('pt-BR');
+  const brandNorm = brand.trim().toLocaleLowerCase('pt-BR');
+  return services.filter(s =>
+    (category === 'Todos' || s.category === category) &&
+    (!brandNorm || s.brand.toLocaleLowerCase('pt-BR') === brandNorm) &&
+    `${s.title} ${s.brand} ${s.category} ${s.description}`.toLocaleLowerCase('pt-BR').includes(term),
+  );
+}
+export function canSubmitReceipt(order: Pick<Order, 'status'>) { return order.status === 'aguardando_pagamento'; }
+export function canSubmitTopupReceipt(topup: Pick<WalletTopup, 'status'>) { return topup.status === 'aguardando_pagamento'; }
+export function canPayWithWallet(balanceCents: number, priceCents: number) { return balanceCents >= priceCents && priceCents > 0; }
+export function serviceMonogram(title: string, brand: string) {
+  const source = (brand && brand !== 'Multimarcas' ? brand : title).replace(/[^a-zA-Z0-9\s]/g, ' ').trim();
+  const parts = source.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) return ((parts[0]?.[0] ?? '') + (parts[1]?.[0] ?? '')).toUpperCase();
+  return source.slice(0, 3).toUpperCase() || 'GSM';
+}
+export function whatsappUrl(number: string, message: string) { return /^\d{10,15}$/.test(number) ? `https://wa.me/${number}?text=${encodeURIComponent(message.slice(0, 2000))}` : null; }
+export function telegramUrl(username: string) { const clean = username.replace(/^@/, ''); return /^[a-zA-Z0-9_]{5,32}$/.test(clean) ? `https://t.me/${clean}` : null; }
+export function pageHead(title: string, description: string) {
+  return { meta: [{ title: `${title} | QuebrouFRP` }, { name: 'description', content: description }, { property: 'og:title', content: `${title} | QuebrouFRP` }, { property: 'og:description', content: description }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary_large_image' }] };
+}
