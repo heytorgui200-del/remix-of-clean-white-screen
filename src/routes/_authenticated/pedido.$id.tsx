@@ -100,7 +100,7 @@ function OrderDetail() {
         </div>
 
         </>}
-        {order.provider_result && order.status === 'concluido' && <div className="payment-section"><h2>Resultado</h2><div className="copy-field"><code className="break-all">{order.provider_result}</code></div></div>}
+        {order.provider_result && order.status === 'concluido' && <div className="payment-section"><h2>Seu resultado / dados de acesso</h2><p>Entregue aqui no site. Copie e guarde.</p><div className="copy-field"><code className="break-all">{order.provider_result}</code></div></div>}
 
         <div className="payment-section">
           <h2>3 · Acompanhe</h2>

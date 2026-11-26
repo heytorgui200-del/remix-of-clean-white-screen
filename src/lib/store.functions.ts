@@ -21,6 +21,8 @@ export const getCatalog = createServerFn({ method: 'GET' }).handler(async () => 
 export const placeOrder = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => orderSchema.parse(input)).handler(async ({ data, context }) => {
     // O banco copia o preço atual do serviço e debita a carteira de forma atômica. Valores do navegador não são usados.
+    // Regra da loja: só se paga com saldo da carteira (recarga via PIX antes).
+    if (data.paymentMethod !== 'carteira') throw new Error('Pague com o saldo da carteira. Adicione saldo antes de comprar.');
     const result = await context.supabase.rpc('place_order_v2', { _service_id: data.serviceId, _fields: data.fields, _notes: data.notes, _authorized: data.authorized, _method: data.paymentMethod });
     if (result.error || !result.data) throw new Error(result.error?.message || 'Não foi possível criar o pedido.');
     if (data.paymentMethod === 'carteira') {
@@ -267,4 +269,18 @@ export const checkServiceLive = createServerFn({ method: 'POST' })
       if (live.cost !== null && svc.cost_usd !== null && Math.abs(live.cost - Number(svc.cost_usd)) > 0.001) return { status: 'changed' as const };
       return { status: 'ok' as const };
     } catch (e) { console.error('checkServiceLive', e); return { status: 'unknown' as const }; }
+  });
+
+/** Aplica uma margem única a todos os serviços: vira a margem global e limpa margens próprias de serviços e categorias. */
+export const setMarginForAll = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ margin: z.number().min(0).max(1000) }).parse(input)).handler(async ({ data, context }) => {
+    const role = await context.supabase.rpc('has_role', { _user_id: context.userId, _role: 'admin' });
+    if (!role.data) throw new Error('Acesso restrito ao administrador.');
+    const a = await context.supabase.from('store_settings').update({ default_margin_pct: data.margin }).eq('id', 1);
+    const b = await context.supabase.from('services').update({ margin_pct: null }).not('margin_pct', 'is', null);
+    const c = await context.supabase.from('categories').update({ margin_pct: null }).not('margin_pct', 'is', null);
+    if (a.error || b.error || c.error) throw new Error('Não foi possível aplicar a margem.');
+    await context.supabase.rpc('log_admin_action', { _action: 'margem_todos', _details: { margem: data.margin } });
+    await context.supabase.rpc('admin_recalc_prices');
+    return { success: true };
   });

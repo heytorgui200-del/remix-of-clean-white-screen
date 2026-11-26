@@ -97,6 +97,11 @@
 .store-top { padding-block:14px 48px; }
 .store-breadcrumb { display:flex; align-items:center; gap:6px; font-size:12px; color:var(--muted-foreground); margin-bottom:10px; }
 .store-title { font-size:32px; font-weight:800; color:var(--foreground); margin:0 0 22px; letter-spacing:-0.02em; }
+.quick-cats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-bottom:12px; }
+.quick-cat { display:flex; flex-direction:column; align-items:flex-start; gap:4px; padding:14px; border:1px solid var(--border); border-radius:12px; background:var(--card); color:var(--foreground); text-align:left; font-size:14px; font-weight:700; }
+.quick-cat small { font-size:11px; font-weight:500; color:var(--muted-foreground); }
+.quick-cat[data-active=true] { border-color:var(--primary); background:var(--primary-soft); }
+@media(max-width:600px) { .quick-cat { padding:10px; font-size:12px; } }
 .catalog-layout { display:grid; grid-template-columns:245px minmax(0,1fr); gap:28px; align-items:start; }
 .catalog-sidebar { position:sticky; top:92px; padding-right:10px; max-height:calc(100dvh - 110px); overflow-y:auto; scrollbar-width:thin; }
 .sidebar-heading { font-size:15px; font-weight:700; color:var(--foreground); margin:0 0 12px; }

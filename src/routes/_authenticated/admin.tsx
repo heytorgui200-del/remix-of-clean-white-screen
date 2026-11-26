@@ -6,7 +6,7 @@ import { ClipboardList, Boxes, SlidersHorizontal, Save, Pencil, ShieldCheck, Wal
 import { Button } from '@/components/ui/button';
 import { StoreShell } from '@/components/store/shell';
 import { adminQuery, catalogQuery } from '@/lib/store.queries';
-import { updateServices, translateServices, saveCategory, updateOrderStatus, saveSettings, reviewTopup, syncGsmServices, recalcPrices, adjustBalance, setCustomerBlocked, refundOrder, resendOrder, refreshOrderStatus } from '@/lib/store.functions';
+import { updateServices, translateServices, saveCategory, updateOrderStatus, saveSettings, reviewTopup, syncGsmServices, recalcPrices, adjustBalance, setCustomerBlocked, refundOrder, resendOrder, refreshOrderStatus, setMarginForAll } from '@/lib/store.functions';
 import { serviceTypes, regions } from '@/lib/gsm-mapping';
 import { topupStatusLabels, money, pageHead, statusLabels, orderStatuses, type WalletTopup, type Order, type Service, type StoreSettings } from '@/lib/store';
 import { supabase } from '@/integrations/supabase/client';
@@ -275,6 +275,7 @@ function ServicesPanel({ services, settings, categories, runs }: { services: Ser
   const newCount = services.filter(s => s.is_new).length;
   return <Panel title={`Serviços (${services.filter(s => s.active).length} na loja de ${services.length})`} description={`Preço = custo × R$ ${Number(settings.usd_rate).toFixed(2)} × (1 + margem). Margem do serviço vence a da categoria, que vence a global (${Number(settings.default_margin_pct)}%).${newCount ? ` ${newCount} novos aguardando revisão.` : ''}`}>
     <SyncBar settings={settings} runs={runs} />
+    <MarginAll current={Number(settings.default_margin_pct)} />
     {editing && <ServiceForm service={editing} onDone={() => setEditing(null)} />}
     <div className="flex gap-2 flex-wrap items-center my-3">
       <input value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar serviço…" className="text-xs max-w-xs" />
@@ -482,4 +483,23 @@ function TopupRow({ topup }: { topup: WalletTopup }) {
     {open && <input value={note} onChange={e => setNote(e.target.value)} maxLength={500} placeholder="Observação ao cliente (opcional)" className="text-xs" />}
     {message && <p className="text-[11px] text-primary m-0">{message}</p>}
   </div>;
+}
+
+function MarginAll({ current }: { current: number }) {
+  const apply = useServerFn(setMarginForAll);
+  const refresh = useRefresh();
+  const [value, setValue] = useState(String(current));
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  async function go() {
+    const margin = Number(value.replace(',', '.'));
+    if (!Number.isFinite(margin) || margin < 0) { setMsg('Informe uma margem válida.'); return; }
+    if (!window.confirm(`Aplicar ${margin}% de margem a TODOS os serviços? Margens próprias de serviços e categorias serão removidas. Preços manuais continuam.`)) return;
+    setBusy(true); setMsg('');
+    try { await apply({ data: { margin } }); await refresh(); setMsg(`Margem de ${margin}% aplicada a todos os serviços.`); }
+    catch (e) { setMsg(e instanceof Error ? e.message : 'Falhou.'); } finally { setBusy(false); }
+  }
+  return <div className="info-note flex flex-wrap items-center gap-2 my-3 text-xs"><strong>Margem de lucro para todos os serviços:</strong>
+    <input type="number" step="0.5" min="0" aria-label="Margem para todos" className="text-xs w-24" value={value} onChange={e => setValue(e.target.value)} />%
+    <Button size="sm" disabled={busy} onClick={() => void go()}><Calculator />{busy ? 'Aplicando…' : 'Aplicar a todos'}</Button>{msg && <span role="status">{msg}</span>}</div>;
 }

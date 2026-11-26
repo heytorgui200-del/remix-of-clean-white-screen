@@ -78,7 +78,9 @@ function StoreHome() {
             <Search /><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Buscar serviços, marcas, ferramentas..." aria-label="Buscar serviços" />
             <Button type="submit" size="sm">Buscar</Button>
           </form>
-          {topBrands.length > 0 && <div className="brand-strip" aria-label="Marcas">{topBrands.map(b => <button type="button" key={b} className="brand-chip" data-active={brand === b} onClick={() => setFilter(brand === b ? {} : { brand: b })}>{b}</button>)}</div>}
+          <div className="quick-cats" aria-label="Acesso rápido">{groups.map(g => { const Icon = groupIcons[g.category] ?? Smartphone; return <button type="button" key={g.category} className="quick-cat" data-active={category === g.category} onClick={() => setFilter({ category: g.category })}><Icon size={18} /><span>{g.category}</span><small>{g.brands.reduce((n, [, c]) => n + c, 0)} serviços</small></button>; })}</div>
+          {category !== 'Todos' && <div className="brand-strip" aria-label="Ferramentas ou marcas">{(groups.find(g => g.category === category)?.brands ?? []).slice(0, 24).map(([b, n]) => <button type="button" key={b} className="brand-chip" data-active={brand === b} onClick={() => setFilter(brand === b ? { category } : { ...keep, category, brand: b })}>{b} ({n})</button>)}</div>}
+          {category === 'Todos' && topBrands.length > 0 && <div className="brand-strip" aria-label="Marcas">{topBrands.map(b => <button type="button" key={b} className="brand-chip" data-active={brand === b} onClick={() => setFilter(brand === b ? {} : { brand: b })}>{b}</button>)}</div>}
           <div className="filter-bar">
             <div className="filter-bar-left"><strong>Loja</strong><span className="text-xs text-muted-foreground">({list.length} resultados)</span></div>
             <div className="filter-bar-right">
