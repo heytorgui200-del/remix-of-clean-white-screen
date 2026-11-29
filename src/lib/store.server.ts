@@ -33,7 +33,7 @@ export async function readAllServices(db: SupabaseClient<Database>, activeOnly =
 }
 
 // Classificação da planilha (por id do fornecedor) anexada ao catálogo público; sobrevive às sincronizações.
-const gm = guideMap as { brands: string[]; map: Record<string, [number, number, number]> };
+const gm = guideMap as unknown as { brands: string[]; map: Record<string, [number, number, number]> };
 export function withGuide<T extends { provider_service_id: string | null }>(rows: T[]) {
   return rows.map(r => { const g = r.provider_service_id ? gm.map[r.provider_service_id] : undefined; return g ? { ...r, guide: g[0], gbrand: gm.brands[g[1]] ?? '', glow: g[2] === 1 } : { ...r, guide: null, gbrand: '', glow: false }; });
 }
