@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient, type PostgrestError } from '@supabase/supabase-js';
+import guideMap from './catalog-guide-map.json';
 import type { Database } from '@/integrations/supabase/types';
 
 // Public, read-only connection. Private operations use the authenticated middleware.
@@ -29,4 +30,10 @@ export async function readAllServices(db: SupabaseClient<Database>, activeOnly =
     data.push(...page.data);
     if (page.data.length < pageSize) return { data, error: null as PostgrestError | null };
   }
+}
+
+// Classificação da planilha (por id do fornecedor) anexada ao catálogo público; sobrevive às sincronizações.
+const gm = guideMap as { brands: string[]; map: Record<string, [number, number, number]> };
+export function withGuide<T extends { provider_service_id: string | null }>(rows: T[]) {
+  return rows.map(r => { const g = r.provider_service_id ? gm.map[r.provider_service_id] : undefined; return g ? { ...r, guide: g[0], gbrand: gm.brands[g[1]] ?? '', glow: g[2] === 1 } : { ...r, guide: null, gbrand: '', glow: false }; });
 }

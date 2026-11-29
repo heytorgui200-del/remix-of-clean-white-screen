@@ -5,7 +5,7 @@ import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { orderSchema, topupSchema, serviceSchema, settingsSchema, orderStatuses, catalogSettings } from './store';
 
 export const getCatalog = createServerFn({ method: 'GET' }).handler(async () => {
-  const { publicStoreClient, readAllServices } = await import('./store.server');
+  const { publicStoreClient, readAllServices, withGuide } = await import('./store.server');
   const db = publicStoreClient();
   const [services, settings] = await Promise.all([
     readAllServices(db, true),
@@ -16,7 +16,7 @@ export const getCatalog = createServerFn({ method: 'GET' }).handler(async () => 
     console.error('Catalog read failed', { services: services.error, settings: settings.error });
     throw new Error('Não foi possível carregar o catálogo. Tente novamente.');
   }
-  return { services: services.data, settings: catalogSettings(settings.data), categories: categories.data ?? [] };
+  return { services: withGuide(services.data), settings: catalogSettings(settings.data), categories: categories.data ?? [] };
 });
 export const placeOrder = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => orderSchema.parse(input)).handler(async ({ data, context }) => {

@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useRouterState, useNavigate } from '@tanstack/react-router';
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
-import { Smartphone, Search, Wallet, Menu, X, ShieldCheck, LogOut, Zap, Store, Moon, Sun } from 'lucide-react';
+import { Smartphone, Search, Wallet, Menu, X, ShieldCheck, LogOut, Zap, Store, Moon, Sun, Compass, Clock3, Package } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
 import { catalogQuery } from '@/lib/store.queries';
@@ -12,6 +12,7 @@ const links = [{ to: '/', label: 'Loja', icon: Store }, { to: '/minha-conta', la
 export function StoreShell({ children }: { children: ReactNode }) {
   const [menu, setMenu] = useState(false);
   const [topQuery, setTopQuery] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
   const pathname = useRouterState({ select: s => s.location.pathname });
   const { user, isAdmin, displayName, balanceCents } = useAuth();
   const { data: { settings } } = useSuspenseQuery(catalogQuery);
@@ -61,6 +62,14 @@ export function StoreShell({ children }: { children: ReactNode }) {
       </div>
     </header>
     <main>{children}</main>
+    <nav className="app-dock" aria-label="Atalhos">
+      <Link to="/" search={{}} className="dock-item"><Store size={19} /><span>Início</span></Link>
+      <Link to="/" search={{ modo: 'facil' }} className="dock-item"><Compass size={19} /><span>Assistente</span></Link>
+      <Link to="/" search={{ modo: 'tecnico', category: 'Aluguel de ferramentas' }} className="dock-item"><Clock3 size={19} /><span>Ferramentas</span></Link>
+      <button type="button" className="dock-item" onClick={() => { setSearchOpen(true); }}><Search size={19} /><span>Buscar</span></button>
+      <Link to="/minha-conta" className="dock-item"><Package size={19} /><span>Pedidos</span></Link>
+    </nav>
+    {searchOpen && <div className="dock-search" role="dialog" aria-label="Buscar na loja"><form onSubmit={e => { submitTopSearch(e); setSearchOpen(false); }} role="search"><Search size={16} /><input autoFocus value={topQuery} onChange={e => setTopQuery(e.target.value)} placeholder="Ex.: Google, iCloud, UnlockTool, FMI…" aria-label="O que você procura?" /><Button type="submit" size="sm">Buscar</Button><Button type="button" variant="ghost" size="icon" aria-label="Fechar busca" onClick={() => setSearchOpen(false)}><X size={16} /></Button></form></div>}
     <footer className="site-footer">
       <div className="site-container">
         <div className="footer-main">

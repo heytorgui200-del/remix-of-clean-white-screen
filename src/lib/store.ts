@@ -1,7 +1,8 @@
+import { problemFromQuery, problemOf } from './catalog-guide';
 import { z } from 'zod';
 import type { Tables } from '@/integrations/supabase/types';
 
-export type Service = Tables<'services'>;
+export type Service = Tables<'services'> & { guide?: number | null; gbrand?: string; glow?: boolean };
 export type Order = Tables<'orders'>;
 export type StoreSettings = Tables<'store_settings'>;
 // Empty remixes can omit the singleton row; never enable real payments by default.
@@ -58,10 +59,11 @@ export const settingsSchema = z.object({
 export function filterServices(services: Service[], category: string, query: string, brand = '') {
   const term = query.trim().toLocaleLowerCase('pt-BR');
   const brandNorm = brand.trim().toLocaleLowerCase('pt-BR');
+  const queryProblem = term ? problemFromQuery(term) : null;
   return services.filter(s =>
     (category === 'Todos' || s.category === category) &&
     (!brandNorm || (s.subcategory || s.brand).toLocaleLowerCase('pt-BR') === brandNorm) &&
-    `${s.title} ${s.brand} ${s.category} ${s.description}`.toLocaleLowerCase('pt-BR').includes(term),
+    (`${s.title} ${s.original_title ?? ''} ${s.brand} ${s.gbrand ?? ''} ${s.category} ${s.subcategory} ${s.description}`.toLocaleLowerCase('pt-BR').includes(term) || (!!queryProblem && problemOf(s) === queryProblem)),
   );
 }
 export function canSubmitReceipt(order: Pick<Order, 'status'>) { return order.status === 'aguardando_pagamento'; }
