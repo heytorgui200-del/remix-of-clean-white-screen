@@ -17,3 +17,4 @@
 - [x] Validar consulta de saldo e sincronização do catálogo sem realizar pedidos pagos; 3.677 serviços importados e listagem completa conferida.
 - [x] Fase 1: importar IMEI + Servidor, tradução PT-BR, categorias, margens, sincronização a cada 6h e painel de revisão.
 - [ ] Pedidos de serviços de servidor (fora da fase 1; checkout não alterado).
+- [ ] Analisar a planilha de organização dos menus e encaixar a hierarquia no plano do novo menu.
