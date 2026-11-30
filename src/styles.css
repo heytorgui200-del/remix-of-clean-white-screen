@@ -414,3 +414,37 @@
 .live-row strong { white-space:nowrap; font-size:14px; color:var(--primary); }
 .live-all { width:100%; padding:10px; font-size:13px; font-weight:600; color:var(--primary); border-top:1px solid var(--border); margin-top:4px; }
 .live-empty { padding:12px; font-size:13px; color:var(--muted-foreground); }
+
+/* Compra em gaveta minimalista */
+.sheet { gap: .85rem; padding: 1.1rem 1.15rem 1.25rem; }
+.sheet-grip { display: none; width: 42px; height: 4px; border-radius: 99px; background: var(--border); margin: -.35rem auto .1rem; }
+@media (max-width: 640px) {
+  .sheet.dialog-scroll { top: auto; bottom: 0; left: 0; translate: none; transform: none; width: 100%; max-width: 100%; max-height: 88dvh; border-radius: 1.25rem 1.25rem 0 0; padding-bottom: calc(1.25rem + env(safe-area-inset-bottom)); }
+  .sheet-grip { display: block; }
+}
+.sheet-chips { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; padding-right: 1.5rem; }
+.sheet-chip { display: inline-flex; align-items: center; gap: .3rem; font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; padding: .25rem .55rem; border-radius: 99px; background: color-mix(in oklab, var(--primary) 12%, transparent); color: var(--primary); }
+.sheet-chip-remoto { background: color-mix(in oklab, #3b82f6 14%, transparent); color: #2563eb; }
+.sheet-chip-imei { background: color-mix(in oklab, #10b981 14%, transparent); color: #059669; }
+.sheet-live { display: inline-flex; align-items: center; gap: .35rem; font-size: .7rem; color: var(--muted-foreground); }
+.sheet-live i { width: 7px; height: 7px; border-radius: 99px; background: var(--muted-foreground); }
+.sheet-live-ok i { background: #10b981; box-shadow: 0 0 0 3px color-mix(in oklab, #10b981 25%, transparent); }
+.sheet-live-inactive i, .sheet-live-changed i { background: #f59e0b; }
+.sheet-title { font-size: 1rem; line-height: 1.3; font-weight: 700; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.sheet-meta { font-size: .72rem; }
+.sheet-price { display: grid; gap: .25rem; padding: .8rem .95rem; border-radius: .9rem; background: var(--secondary); }
+.sheet-price > div { display: flex; justify-content: space-between; align-items: baseline; }
+.sheet-price span { font-size: .72rem; color: var(--muted-foreground); }
+.sheet-price strong { font-size: 1.45rem; color: var(--primary); }
+.sheet-price p { margin: 0; font-size: .75rem; color: var(--muted-foreground); }
+.sheet-warn { margin: 0; font-size: .75rem; font-weight: 600; color: #b45309; }
+.sheet-details summary { cursor: pointer; font-size: .78rem; font-weight: 600; color: var(--muted-foreground); list-style: none; }
+.sheet-details summary::before { content: '▸ '; }
+.sheet-details[open] summary::before { content: '▾ '; }
+.sheet-details-body { margin-top: .5rem; font-size: .75rem; display: grid; gap: .3rem; }
+.sheet-details-body p, .sheet-details-body ul { margin: 0; }
+.sheet-details-body ul { padding-left: 1rem; list-style: disc; }
+.sheet-row { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+.sheet-imei { font-size: 1.1rem; letter-spacing: .12em; font-variant-numeric: tabular-nums; text-align: center; }
+.sheet-consent span { font-size: .72rem; }
+.sheet-foot { display: flex; justify-content: center; align-items: center; gap: .35rem; font-size: .68rem; color: var(--muted-foreground); text-align: center; }
