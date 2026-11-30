@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/button';
 import { adminQuery, catalogQuery } from '@/lib/store.queries';
 import { updateServices, translateServices, saveCategory, updateOrderStatus, saveSettings, reviewTopup, syncGsmServices, recalcPrices, adjustBalance, setCustomerBlocked, refundOrder, resendOrder, refreshOrderStatus, setMarginForAll } from '@/lib/store.functions';
 import { serviceTypes, regions } from '@/lib/gsm-mapping';
+import { providerLabels } from '@/lib/providers';
+import { ServiceThumb } from '@/components/store/service-thumb';
 import { topupStatusLabels, money, pageHead, statusLabels, orderStatuses, type WalletTopup, type Order, type Service, type StoreSettings } from '@/lib/store';
 import { supabase } from '@/integrations/supabase/client';
 
@@ -57,7 +59,7 @@ function Admin() {
       {tab === 'clientes' && <CustomersPanel customers={data.customers} />}
       {tab === 'servicos' && <ServicesPanel services={data.services} settings={settings} categories={data.categories} runs={data.syncRuns} />}
       {tab === 'categorias' && <CategoriesPanel categories={data.categories} services={data.services} />}
-      {tab === 'ajustes' && <SettingsPanel settings={settings} gsm={data.gsm} runs={data.syncRuns} />}
+      {tab === 'ajustes' && <SettingsPanel settings={settings} gsm={data.gsm} p2={data.p2} runs={data.syncRuns} />}
       {tab === 'registro' && <AuditPanel audit={data.audit} />}
     </div>
   </>;
@@ -81,7 +83,7 @@ function Overview({ data, settings, onGo }: { data: AdminData; settings: StoreSe
     { label: 'Lucro estimado no mês', value: money(profit) },
     { label: 'Comprovantes de pedido', value: String(data.orders.filter(o => o.status === 'em_analise').length), go: 'pedidos' },
     { label: 'Recargas a aprovar', value: String(data.topups.filter(t => t.status === 'em_analise').length), go: 'recargas' },
-    { label: 'Saldo no GSM Global Server', value: gsm && 'credit' in gsm ? `US$ ${gsm.credit.toFixed(2)}` : 'Indisponível', hint: gsm && 'credit' in gsm ? (gsm.credit < 5 ? 'Recarregue para vender' : 'Conectado') : (gsm && 'error' in gsm ? gsm.error : ''), warn: !gsm || !('credit' in gsm) || gsm.credit < 5 },
+    ...([['Saldo no GSM Global', gsm], ['Saldo na Nova API', data.p2]] as const).map(([label, b]) => ({ label, value: b && 'credit' in b ? `US$ ${b.credit.toFixed(2)}` : 'Indisponível', hint: b && 'credit' in b ? (b.credit < 5 ? 'Abaixo de US$ 5 — recarregue' : 'Conectado') : (b && 'error' in b ? b.error : ''), warn: !b || !('credit' in b) || b.credit < 5 })),
     { label: 'Serviços na loja', value: String(data.services.filter(s => s.active).length), go: 'servicos', hint: settings.last_sync_at ? `Sincronizado ${new Date(settings.last_sync_at).toLocaleString('pt-BR')}` : 'Nunca sincronizado' },
     { label: 'Clientes', value: String(data.customers.length), go: 'clientes' },
   ];
@@ -200,7 +202,7 @@ const fieldPresets: Record<string, Field> = {
   conta: { key: 'IMEI', label: 'Usuário ou e-mail da sua conta na ferramenta', required: true },
   contato: { key: 'IMEI', label: 'Seu e-mail ou WhatsApp para receber o acesso', required: true },
 };
-type ServicePatch = { title?: string; description?: string; category_id?: string; active?: boolean; featured?: boolean; margin_pct?: number | null; manual_price_cents?: number | null; required_fields?: Field[]; is_new?: boolean; service_type?: string; region?: string; subcategory?: string };
+type ServicePatch = { image_url?: string | null; title?: string; description?: string; category_id?: string; active?: boolean; featured?: boolean; margin_pct?: number | null; manual_price_cents?: number | null; required_fields?: Field[]; is_new?: boolean; service_type?: string; region?: string; subcategory?: string };
 
 function useUpdate() {
   const update = useServerFn(updateServices);
@@ -217,9 +219,12 @@ function SyncBar({ settings, runs }: { settings: StoreSettings; runs: SyncRun[] 
   const recalc = useServerFn(recalcPrices);
   const refresh = useRefresh();
   const stopRef = useRef(false);
-  async function doSync() {
+  async function doSync(provider: 'gsm_global' | 'provider_2' | 'all') {
     setBusy(true); setMessage('');
-    try { const r = await sync(); await refresh(); setMessage(`${r.total} serviços lidos: ${r.created} novos (inativos, para revisar), ${r.updated} alterados, ${r.hidden} removidos/ocultos.`); }
+    try {
+      const { results } = await sync({ data: { provider } }); await refresh();
+      setMessage(results.map(r => `${providerLabels[r.provider]}: ${'error' in r ? `erro — ${r.error}` : `${r.total} lidos, ${r.created} novos (inativos, para revisar), ${r.updated} alterados, ${r.hidden} ocultos`}`).join(' | '));
+    }
     catch (e) { setMessage(errMsg(e, 'Falha ao sincronizar.')); } finally { setBusy(false); }
   }
   async function doTranslate() {
@@ -238,13 +243,15 @@ function SyncBar({ settings, runs }: { settings: StoreSettings; runs: SyncRun[] 
   const last = runs[0];
   return <div className="mb-4">
     <div className="flex gap-2 flex-wrap">
-      <Button size="sm" disabled={busy} onClick={() => void doSync()}><RefreshCw className={busy ? 'animate-spin' : ''} />Sincronizar agora</Button>
+      <Button size="sm" disabled={busy} onClick={() => void doSync('all')}><RefreshCw className={busy ? 'animate-spin' : ''} />Sincronizar ambas</Button>
+      <Button size="sm" variant="outline" disabled={busy} onClick={() => void doSync('gsm_global')}>Sincronizar GSM Global</Button>
+      <Button size="sm" variant="outline" disabled={busy} onClick={() => void doSync('provider_2')}>Sincronizar Nova API</Button>
       {translating ? <Button size="sm" variant="outline" onClick={() => { stopRef.current = true; }}><Languages />Parar tradução</Button>
         : <Button size="sm" variant="outline" disabled={busy} onClick={() => void doTranslate()}><Languages />Traduzir pendentes</Button>}
       <Button size="sm" variant="outline" disabled={busy} onClick={() => void doRecalc()}><Calculator />Recalcular preços</Button>
     </div>
     <p className="text-[11px] text-muted-foreground mt-2">Sincronização automática a cada 6 horas. {settings.last_sync_at ? `Última: ${new Date(settings.last_sync_at).toLocaleString('pt-BR')}.` : ''}
-      {last ? ` Último registro (${last.source === 'cron' ? 'automático' : 'manual'}): ${last.status === 'erro' ? `erro — ${last.error}` : `${last.created} novos, ${last.updated} alterados, ${last.hidden} removidos, ${last.translated} traduzidos`}.` : ''}</p>
+      {last ? ` Último registro (${providerLabels[last.provider] ?? last.provider}, ${last.source === 'cron' ? 'automático' : 'manual'}): ${last.status === 'erro' ? `erro — ${last.error}` : `${last.created} novos, ${last.updated} alterados, ${last.hidden} removidos, ${last.translated} traduzidos`}.` : ''}</p>
     {message && <p className="info-note mt-2 text-xs">{message}</p>}
   </div>;
 }
@@ -253,6 +260,7 @@ function ServicesPanel({ services, settings, categories, runs }: { services: Ser
   const [editing, setEditing] = useState<Service | null>(null);
   const [q, setQ] = useState('');
   const [cat, setCat] = useState('');
+  const [prov, setProv] = useState<'' | 'gsm_global' | 'provider_2'>('');
   const [status, setStatus] = useState<'todos' | 'ativos' | 'inativos' | 'novos' | 'sem-traducao'>('todos');
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [limit, setLimit] = useState(100);
@@ -261,9 +269,9 @@ function ServicesPanel({ services, settings, categories, runs }: { services: Ser
   const update = useUpdate();
   const term = q.trim().toLowerCase();
   const list = useMemo(() => services.filter(s =>
-    (!cat || s.category_id === cat) &&
+    (!prov || s.provider === prov) && (!cat || s.category_id === cat) &&
     (status === 'todos' || (status === 'ativos' && s.active) || (status === 'inativos' && !s.active) || (status === 'novos' && s.is_new) || (status === 'sem-traducao' && !s.translated_at)) &&
-    (!term || `${s.title} ${s.original_title ?? ''} ${s.subcategory} ${s.region} ${s.group_name} ${s.brand} ${s.provider_service_id ?? ''}`.toLowerCase().includes(term))), [services, cat, status, term]);
+    (!term || `${s.title} ${s.original_title ?? ''} ${s.subcategory} ${s.region} ${s.group_name} ${s.brand} ${s.provider_service_id ?? ''}`.toLowerCase().includes(term))), [services, prov, cat, status, term]);
   const shown = list.slice(0, limit);
   const ids = [...selected];
   async function run(fn: () => Promise<unknown>, ok: string) {
@@ -276,6 +284,9 @@ function ServicesPanel({ services, settings, categories, runs }: { services: Ser
     <SyncBar settings={settings} runs={runs} />
     <MarginAll current={Number(settings.default_margin_pct)} />
     {editing && <ServiceForm service={editing} onDone={() => setEditing(null)} />}
+    <div className="flex gap-2 flex-wrap items-center mt-3" role="tablist" aria-label="Fornecedor">
+      {([['', 'Todos os serviços'], ['gsm_global', 'GSM Global'], ['provider_2', 'Nova API']] as const).map(([k, label]) => <Button key={k} size="sm" role="tab" aria-selected={prov === k} variant={prov === k ? 'default' : 'outline'} onClick={() => setProv(k)}>{label} ({k ? services.filter(s => s.provider === k).length : services.length})</Button>)}
+    </div>
     <div className="flex gap-2 flex-wrap items-center my-3">
       <input value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar serviço…" className="text-xs max-w-xs" />
       <select aria-label="Filtrar por categoria" value={cat} onChange={e => setCat(e.target.value)} className="text-xs w-auto"><option value="">Todas as categorias</option>{categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
@@ -296,8 +307,8 @@ function ServicesPanel({ services, settings, categories, runs }: { services: Ser
       <thead><tr><th><input type="checkbox" aria-label="Selecionar todos os exibidos" checked={shown.length > 0 && shown.every(s => selected.has(s.id))} onChange={e => setSelected(e.target.checked ? new Set([...selected, ...shown.map(s => s.id)]) : new Set())} /></th><th className="text-left">Título</th><th className="text-left">Categoria / subcategoria</th><th>Tipo</th><th>Região</th><th>Margem %</th><th>Custo</th><th>Preço</th><th>Ativo</th><th></th></tr></thead>
       <tbody>{shown.map(s => <tr key={s.id} data-inactive={!s.active}>
         <td><input type="checkbox" aria-label={`Selecionar ${s.title}`} checked={selected.has(s.id)} onChange={() => toggle(s.id)} /></td>
-        <td className="min-w-[260px]"><input key={s.title} defaultValue={s.title} aria-label="Título" className="text-xs w-full" onBlur={e => { const v = e.target.value.trim(); if (v !== s.title && v.length >= 3) void run(() => update([s.id], { title: v }), 'Título salvo.'); }} />
-          <span className="block text-[10px] text-muted-foreground truncate max-w-[360px]" title={s.original_title ?? ''}>{s.is_new && <b className="text-primary">NOVO · </b>}{s.provider_type === 'SERVER' ? 'Servidor' : 'IMEI'} · {s.original_title}</span></td>
+        <td className="min-w-[260px]"><span className="admin-thumb" aria-hidden><ServiceThumb service={s} /></span><input key={s.title} defaultValue={s.title} aria-label="Título" className="text-xs w-full" onBlur={e => { const v = e.target.value.trim(); if (v !== s.title && v.length >= 3) void run(() => update([s.id], { title: v }), 'Título salvo.'); }} />
+          <span className="block text-[10px] text-muted-foreground truncate max-w-[360px]" title={s.original_title ?? ''}>{s.is_new && <b className="text-primary">NOVO · </b>}{providerLabels[s.provider] ?? s.provider} · {s.provider_type === 'SERVER' ? 'Servidor' : s.provider_type === 'REMOTE' ? 'Remoto' : 'IMEI'} · {s.original_title}</span></td>
         <td><select aria-label="Categoria" className="text-xs w-auto" value={s.category_id ?? ''} onChange={e => void run(() => update([s.id], { category_id: e.target.value }), 'Categoria salva.')}>{categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
           <input key={s.subcategory} defaultValue={s.subcategory} aria-label="Subcategoria" placeholder="Ferramenta ou marca" className="text-xs w-full mt-1" onBlur={e => { const v = e.target.value.trim(); if (v !== s.subcategory) void run(() => update([s.id], { subcategory: v }), 'Subcategoria salva.'); }} /></td>
         <td><select aria-label="Tipo" className="text-xs w-auto" value={s.service_type} onChange={e => void run(() => update([s.id], { service_type: e.target.value }), 'Tipo salvo.')}>{Object.entries(serviceTypes).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></td>
@@ -324,8 +335,10 @@ function ServiceForm({ service, onDone }: { service: Service; onDone: () => void
     const form = new FormData(event.currentTarget);
     const priceRaw = String(form.get('manual_price') ?? '').trim().replace(',', '.');
     const description = String(form.get('description') ?? '').trim();
+    const image = String(form.get('image_url') ?? '').trim();
     try {
       await update([service.id], {
+        ...(image !== (service.image_url ?? '') ? { image_url: image || null } : {}),
         ...(description !== service.description ? { description } : {}),
         manual_price_cents: priceRaw === '' ? null : Math.round(Number(priceRaw) * 100),
         ...(JSON.stringify(fields) !== JSON.stringify(initial) ? { required_fields: fields.filter(f => f.key && f.label) } : {}),
@@ -337,6 +350,7 @@ function ServiceForm({ service, onDone }: { service: Service; onDone: () => void
   return <form onSubmit={submit} className="form-stack bg-card border p-5 rounded-lg mb-4">
     <div className="eyebrow">Editando: {service.title}</div>
     <p className="text-[11px] text-muted-foreground m-0">Original: {service.original_title}{service.locked_fields.length ? ` · protegido da sincronização: ${service.locked_fields.join(', ')}` : ''}</p>
+    <div className="form-field"><label htmlFor="image_url">Imagem (link https) <span className="text-muted-foreground font-normal">vazio = logo automático</span></label><div className="flex gap-2 items-center"><span className="admin-thumb" aria-hidden><ServiceThumb service={service} /></span><input id="image_url" name="image_url" type="url" maxLength={500} placeholder="https://…/imagem.png" defaultValue={service.image_url ?? ''} /></div></div>
     <div className="form-field"><label htmlFor="description">Descrição (PT-BR)</label><textarea id="description" name="description" rows={3} maxLength={1500} defaultValue={service.description} /></div>
     <div className="form-field"><label htmlFor="manual_price">Preço manual (R$) <span className="text-muted-foreground font-normal">vazio = calculado pela margem</span></label><input id="manual_price" name="manual_price" type="number" min="1" step="0.01" defaultValue={service.manual_price_cents !== null ? service.manual_price_cents / 100 : ''} /></div>
     <div className="form-field"><label>Campos que o cliente preenche</label>
@@ -401,7 +415,7 @@ function CategoriesPanel({ categories, services }: { categories: Category[]; ser
   </Panel>;
 }
 
-function SettingsPanel({ settings, gsm, runs }: { settings: StoreSettings; gsm: AdminData['gsm']; runs: SyncRun[] }) {
+function SettingsPanel({ settings, gsm, p2, runs }: { settings: StoreSettings; gsm: AdminData['gsm']; p2: AdminData['p2']; runs: SyncRun[] }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const store = useServerFn(saveSettings);
@@ -423,7 +437,7 @@ function SettingsPanel({ settings, gsm, runs }: { settings: StoreSettings; gsm: 
     finally { setBusy(false); }
   }
   return <Panel title="Configurações" description="Preços, PIX e canais de atendimento.">
-    <p className="info-note mb-4 text-xs">Saldo no GSM Global Server: {gsm && 'credit' in gsm ? `${gsm.currency} ${gsm.credit.toFixed(2)}` : gsm && 'error' in gsm ? `indisponível (${gsm.error})` : '—'}</p>
+    <p className="info-note mb-4 text-xs">{([['GSM Global', gsm], ['Nova API', p2]] as const).map(([n, b]) => `${n}: ${b && 'credit' in b ? `${b.currency} ${b.credit.toFixed(2)}` : b && 'error' in b ? `indisponível (${b.error})` : '—'}`).join(' · ')}</p>
     <SyncBar settings={settings} runs={runs} />
     <form onSubmit={submit} className="form-stack settings-form">
       <div className="two-fields">

@@ -91,6 +91,7 @@ export type Database = {
           notes: string
           payment_method: string
           price_cents: number
+          provider: string | null
           provider_fields: Json
           provider_order_id: string | null
           provider_result: string
@@ -114,6 +115,7 @@ export type Database = {
           notes?: string
           payment_method?: string
           price_cents: number
+          provider?: string | null
           provider_fields?: Json
           provider_order_id?: string | null
           provider_result?: string
@@ -137,6 +139,7 @@ export type Database = {
           notes?: string
           payment_method?: string
           price_cents?: number
+          provider?: string | null
           provider_fields?: Json
           provider_order_id?: string | null
           provider_result?: string
@@ -193,6 +196,7 @@ export type Database = {
           featured: boolean
           group_name: string
           id: string
+          image_url: string | null
           is_new: boolean
           locked_fields: string[]
           manual_price_cents: number | null
@@ -202,6 +206,7 @@ export type Database = {
           original_description: string | null
           original_title: string | null
           price_cents: number
+          provider: string
           provider_service_id: string | null
           provider_type: string | null
           region: string
@@ -224,6 +229,7 @@ export type Database = {
           featured?: boolean
           group_name?: string
           id?: string
+          image_url?: string | null
           is_new?: boolean
           locked_fields?: string[]
           manual_price_cents?: number | null
@@ -233,6 +239,7 @@ export type Database = {
           original_description?: string | null
           original_title?: string | null
           price_cents: number
+          provider?: string
           provider_service_id?: string | null
           provider_type?: string | null
           region?: string
@@ -255,6 +262,7 @@ export type Database = {
           featured?: boolean
           group_name?: string
           id?: string
+          image_url?: string | null
           is_new?: boolean
           locked_fields?: string[]
           manual_price_cents?: number | null
@@ -264,6 +272,7 @@ export type Database = {
           original_description?: string | null
           original_title?: string | null
           price_cents?: number
+          provider?: string
           provider_service_id?: string | null
           provider_type?: string | null
           region?: string
@@ -330,6 +339,7 @@ export type Database = {
           finished_at: string | null
           hidden: number
           id: string
+          provider: string
           source: string
           started_at: string
           status: string
@@ -342,6 +352,7 @@ export type Database = {
           finished_at?: string | null
           hidden?: number
           id?: string
+          provider?: string
           source?: string
           started_at?: string
           status?: string
@@ -354,6 +365,7 @@ export type Database = {
           finished_at?: string | null
           hidden?: number
           id?: string
+          provider?: string
           source?: string
           started_at?: string
           status?: string
@@ -511,7 +523,10 @@ export type Database = {
         Args: { _blocked: boolean; _user_id: string }
         Returns: undefined
       }
-      admin_sync_services: { Args: { _items: Json }; Returns: Json }
+      admin_sync_services: {
+        Args: { _items: Json; _provider?: string }
+        Returns: Json
+      }
       calc_price_cents: {
         Args: { _cost: number; _margin: number; _rate: number }
         Returns: number
@@ -559,6 +574,7 @@ export type Database = {
           notes: string
           payment_method: string
           price_cents: number
+          provider: string | null
           provider_fields: Json
           provider_order_id: string | null
           provider_result: string
@@ -591,6 +607,7 @@ export type Database = {
           notes: string
           payment_method: string
           price_cents: number
+          provider: string | null
           provider_fields: Json
           provider_order_id: string | null
           provider_result: string

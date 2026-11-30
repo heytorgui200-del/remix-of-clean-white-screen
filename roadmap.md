@@ -29,3 +29,6 @@
 - [x] Verificar navegação autenticada, celular e computador; executar testes.
 
 Validação desta revisão: navegação e compra aberta com conta temporária, cinco larguras de tela, zero erros de execução e 55 testes aprovados. Não houve pagamento real, envio ao fornecedor nem validação de entrega real; as pendências de integração acima permanecem fora desta revisão visual.
+- [x] Segunda API (Nova API) ligada: saldo, catálogo (274 serviços), campos por serviço, envio e status; margem 30% para ambas; imagens/logos; painel dividido.
+- [ ] Primeira importação da Nova API: aguarda o admin tocar em "Sincronizar Nova API" (serviços entram inativos para revisão).
+- [ ] Envio real pela Nova API: aguarda crédito no fornecedor (saldo atual US$ 0,00) e desligar o modo demonstração.

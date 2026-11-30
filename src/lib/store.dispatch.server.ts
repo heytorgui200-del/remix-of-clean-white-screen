@@ -1,5 +1,5 @@
 // Envio automático de pedidos à GSMServices. Usa a conexão privilegiada só depois que o chamador foi verificado.
-import { submitProviderOrder, getProviderOrderStatus } from './gsm-provider.server';
+import { driverFor } from './providers.server';
 
 async function admin() {
   const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
@@ -12,7 +12,7 @@ export async function dispatchOrder(orderId: string) {
   const { data: order } = await db.from('orders').select('*').eq('id', orderId).single();
   if (!order || order.provider_order_id || order.status !== 'em_andamento') return { sent: false, reason: 'skip' };
   const [{ data: service }, { data: settings }] = await Promise.all([
-    db.from('services').select('provider_service_id').eq('id', order.service_id).single(),
+    db.from('services').select('provider_service_id, provider').eq('id', order.service_id).single(),
     db.from('store_settings').select('demo_mode').eq('id', 1).single(),
   ]);
   if (settings?.demo_mode) {
@@ -29,6 +29,7 @@ export async function dispatchOrder(orderId: string) {
   if (!lock.data?.length) return { sent: false, reason: 'busy' };
   try {
     const fields = (order.provider_fields ?? {}) as Record<string, string>;
+    const { submitProviderOrder } = await driverFor(service.provider ?? order.provider);
     const { providerOrderId } = await submitProviderOrder(service.provider_service_id, fields);
     await db.from('orders').update({ provider_order_id: providerOrderId, provider_status: 'processando' }).eq('id', orderId);
     return { sent: true };
@@ -45,6 +46,7 @@ export async function syncOrderStatus(orderId: string) {
   const db = await admin();
   const { data: order } = await db.from('orders').select('*').eq('id', orderId).single();
   if (!order?.provider_order_id || order.status !== 'em_andamento') return order;
+  const { getProviderOrderStatus } = await driverFor(order.provider);
   const st = await getProviderOrderStatus(order.provider_order_id);
   if (st.status === 'completed') {
     await db.from('orders').update({ status: 'concluido', provider_status: 'concluído', provider_result: st.result.slice(0, 2000) }).eq('id', orderId);

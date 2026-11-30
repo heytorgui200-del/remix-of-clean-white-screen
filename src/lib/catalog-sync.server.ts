@@ -1,25 +1,27 @@
 /** Sincronização e tradução do catálogo. Só roda no servidor, depois que o chamador foi verificado. */
 import { generateResponse } from '@lovable.dev/ai-gateway';
+import type { ProviderId } from './providers';
+import { driverFor } from './providers.server';
 
 async function admin() {
   const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
   return supabaseAdmin;
 }
 
-export async function runSync(source: 'manual' | 'cron') {
+export async function runSync(source: 'manual' | 'cron', provider: ProviderId = 'gsm_global') {
   const db = await admin();
-  const recent = await db.from('sync_runs').select('id').eq('status', 'running').gte('started_at', new Date(Date.now() - 10 * 60_000).toISOString()).limit(1);
+  const recent = await db.from('sync_runs').select('id').eq('status', 'running').eq('provider', provider).gte('started_at', new Date(Date.now() - 10 * 60_000).toISOString()).limit(1);
   if (recent.data?.length) throw new Error('Já existe uma sincronização em andamento. Aguarde alguns minutos.');
-  const run = await db.from('sync_runs').insert({ source }).select('id').single();
+  const run = await db.from('sync_runs').insert({ source, provider }).select('id').single();
   if (run.error) throw new Error('Não foi possível iniciar a sincronização.');
   try {
-    const { fetchServiceList } = await import('./gsm-provider.server');
+    const { fetchServiceList } = await driverFor(provider);
     const items = await fetchServiceList();
-    const res = await db.rpc('admin_sync_services', { _items: items as never });
+    const res = await db.rpc('admin_sync_services', { _items: items as never, _provider: provider });
     if (res.error) throw new Error(res.error.message);
     const counts = res.data as { created: number; updated: number; hidden: number };
     await db.from('sync_runs').update({ ...counts, status: 'ok', finished_at: new Date().toISOString() }).eq('id', run.data.id);
-    return { runId: run.data.id, total: items.length, ...counts };
+    return { runId: run.data.id, provider, total: items.length, ...counts };
   } catch (e) {
     const msg = e instanceof Error ? e.message : 'Falha';
     await db.from('sync_runs').update({ status: 'erro', error: msg.slice(0, 500), finished_at: new Date().toISOString() }).eq('id', run.data.id);

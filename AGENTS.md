@@ -49,3 +49,7 @@ use the editor.
 
 - Catalog sync (manual and the 6-hour cron route) lives in catalog-sync.server.ts using the privileged client after caller verification; new supplier services enter inactive, and fields listed in services.locked_fields are never overwritten so admin edits survive syncs.
 - Titles are translated once per original title in bounded AI batches (translated_at resets only when the supplier title changes); pricing precedence manual > service margin > category margin > global lives in effective_price_cents and is mirrored in gsm-mapping.ts.
+
+- Suppliers are identified by services.provider/orders.provider ('gsm_global', 'provider_2'); drivers share one interface and are chosen only through providers.server.ts driverFor, and admin_sync_services hides/updates only rows of the provider being synced so one supplier's sync never touches the other's catalog.
+- Provider 2 (DHRU Fusion at PROVIDER2_API_URL/api/index.php) ids are stored with a "p2:" prefix and its order fields come from the API's CUSTOM/Requires.Custom metadata; GSM Global ids stay unprefixed because the catalog guide map and existing orders key on them.
+- Service images: services.image_url (admin https link) wins over the automatic brand logo from service-image.ts; public storage buckets are blocked in this workspace, so there is no image upload.

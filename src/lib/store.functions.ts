@@ -92,7 +92,7 @@ async function requireAdmin(context: { supabase: { rpc: (...a: never[]) => unkno
 }
 export const getAdminData = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   const role = await context.supabase.rpc('has_role', { _user_id: context.userId, _role: 'admin' });
-  if (!role.data) return { allowed: false as const, services: [], orders: [], topups: [], customers: [], audit: [], gsm: null, categories: [], syncRuns: [] };
+  if (!role.data) return { allowed: false as const, services: [], orders: [], topups: [], customers: [], audit: [], gsm: null, p2: null, categories: [], syncRuns: [] };
   const { readAllServices } = await import('./store.server');
   const [services, orders, topups, customers, audit] = await Promise.all([
     readAllServices(context.supabase),
@@ -107,17 +107,27 @@ export const getAdminData = createServerFn({ method: 'GET' }).middleware([requir
   ]);
   if (categories.error || syncRuns.error) throw new Error('Não foi possível carregar a administração.');
   if (services.error || orders.error || topups.error || customers.error || audit.error) throw new Error('Não foi possível carregar a administração.');
-  let gsm: { credit: number; currency: string } | { error: string } | null = null;
-  try { const { getAccountInfo } = await import('./gsm-provider.server'); gsm = await getAccountInfo(); }
-  catch (e) { gsm = { error: e instanceof Error ? e.message : 'Indisponível' }; }
-  return { allowed: true as const, services: services.data.sort((a, b) => a.category.localeCompare(b.category) || a.title.localeCompare(b.title)), orders: orders.data, topups: topups.data, customers: customers.data, audit: audit.data, gsm, categories: categories.data, syncRuns: syncRuns.data };
+  type Balance = { credit: number; currency: string } | { error: string } | null;
+  const { driverFor } = await import('./providers.server');
+  const balance = async (p: 'gsm_global' | 'provider_2'): Promise<Balance> => {
+    try { return await (await driverFor(p)).getAccountInfo(); } catch (e) { return { error: e instanceof Error ? e.message : 'Indisponível' }; }
+  };
+  const [gsm, p2] = await Promise.all([balance('gsm_global'), balance('provider_2')]);
+  return { allowed: true as const, services: services.data.sort((a, b) => a.category.localeCompare(b.category) || a.title.localeCompare(b.title)), orders: orders.data, topups: topups.data, customers: customers.data, audit: audit.data, gsm, p2, categories: categories.data, syncRuns: syncRuns.data };
 });
-export const syncGsmServices = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
-  await requireAdmin(context as never);
-  const { runSync } = await import('./catalog-sync.server');
-  const { runId: _r, ...rest } = await runSync('manual');
-  return rest;
-});
+export const syncGsmServices = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ provider: z.enum(['gsm_global', 'provider_2', 'all']).default('gsm_global') }).parse(input ?? {}))
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context as never);
+    const { runSync } = await import('./catalog-sync.server');
+    const list = data.provider === 'all' ? (['gsm_global', 'provider_2'] as const) : [data.provider];
+    const results: Array<{ provider: string; total: number; created: number; updated: number; hidden: number } | { provider: string; error: string }> = [];
+    for (const p of list) {
+      try { const { runId: _r, ...rest } = await runSync('manual', p); results.push(rest); }
+      catch (e) { if (list.length === 1) throw e; results.push({ provider: p, error: e instanceof Error ? e.message : 'Falha' }); }
+    }
+    return { results };
+  });
 export const translateServices = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   await requireAdmin(context as never);
   const { translateBatch } = await import('./catalog-sync.server');
@@ -133,7 +143,7 @@ export const updateServices = createServerFn({ method: 'POST' }).middleware([req
       category_id: z.string().uuid().optional(), active: z.boolean().optional(), featured: z.boolean().optional(),
       margin_pct: z.number().min(-50).max(1000).nullable().optional(), manual_price_cents: z.number().int().min(100).max(10000000).nullable().optional(),
       required_fields: z.array(z.object({ key: z.string().trim().min(1).max(60), label: z.string().trim().min(1).max(80), required: z.boolean(), pattern: z.string().max(100).optional() })).max(10).optional(),
-      is_new: z.boolean().optional(),
+      is_new: z.boolean().optional(), image_url: z.string().trim().url().max(500).regex(/^https:\/\//).nullable().optional(),
       service_type: z.string().trim().min(2).max(30).optional(), region: z.string().trim().min(2).max(30).optional(), subcategory: z.string().trim().max(60).optional(),
     }),
   }).parse(input)).handler(async ({ data, context }) => {
@@ -260,10 +270,11 @@ export const checkServiceLive = createServerFn({ method: 'POST' })
     const { createClient } = await import('@supabase/supabase-js');
     const key = process.env['SUPABASE_PUBLISHABLE_KEY']!;
     const sb = createClient(process.env['SUPABASE_URL']!, key, { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: (input, init) => { const h = new Headers(init?.headers); if (key.startsWith('sb_') && h.get('Authorization') === `Bearer ${key}`) h.delete('Authorization'); h.set('apikey', key); return fetch(input, { ...init, headers: h }); } } });
-    const { data: svc } = await sb.from('services').select('provider_service_id, cost_usd').eq('id', data.serviceId).maybeSingle();
+    const { data: svc } = await sb.from('services').select('provider_service_id, cost_usd, provider').eq('id', data.serviceId).maybeSingle();
     if (!svc?.provider_service_id) return { status: 'ok' as const };
     try {
-      const { getLiveService } = await import('./gsm-provider.server');
+      const { driverFor } = await import('./providers.server');
+      const { getLiveService } = await driverFor(svc.provider);
       const live = await getLiveService(svc.provider_service_id);
       if (!live.active) return { status: 'inactive' as const };
       if (live.cost !== null && svc.cost_usd !== null && Math.abs(live.cost - Number(svc.cost_usd)) > 0.001) return { status: 'changed' as const };

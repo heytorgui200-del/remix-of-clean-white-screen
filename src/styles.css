@@ -626,3 +626,16 @@ input[type=checkbox] { min-height: 18px; min-width: 18px; }
 @media (max-width: 640px) {
   .sheet.dialog-scroll { left: 0 !important; right: 0 !important; top: auto !important; bottom: 0 !important; transform: none !important; translate: none !important; width: 100% !important; max-width: 100% !important; margin: 0 !important; border-radius: 1.25rem 1.25rem 0 0 !important; }
 }
+
+/* Imagens de serviço (logo automático ou imagem do admin) */
+.service-img { width:48px; height:48px; object-fit:contain; display:block; }
+.catalog-list-thumb .service-img { width:60%; height:60%; }
+.catalog-list-thumb .catalog-monogram { font-size:inherit; }
+.catalog-thumb .service-img { width:56px; height:56px; }
+.sheet-head-row { display:grid; grid-template-columns:auto minmax(0,1fr); gap:10px; align-items:center; }
+.sheet-thumb { width:40px; height:40px; border-radius:10px; background:var(--muted); display:grid; place-items:center; flex-shrink:0; overflow:hidden; }
+.sheet-thumb .service-img { width:26px; height:26px; }
+.sheet-thumb .catalog-monogram { font-size:13px; }
+.admin-thumb { width:28px; height:28px; border-radius:6px; background:var(--muted); display:inline-grid; place-items:center; overflow:hidden; vertical-align:middle; margin-right:6px; }
+.admin-thumb .service-img { width:20px; height:20px; }
+.admin-thumb .catalog-monogram { font-size:10px; }

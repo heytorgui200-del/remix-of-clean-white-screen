@@ -9,6 +9,7 @@ import { useAuth } from './auth-provider';
 import { serviceTypes } from '@/lib/gsm-mapping';
 import { profileOf } from '@/lib/catalog-guide';
 import { money, orderSchema, serviceFields, type Service } from '@/lib/store';
+import { ServiceThumb } from './service-thumb';
 import { placeOrder, checkServiceLive } from '@/lib/store.functions';
 import { useQueryClient } from '@tanstack/react-query';
 
@@ -58,7 +59,7 @@ export function OrderDialog({ service, open, onOpenChange }: { service: Service;
     <div className="sheet-grip" aria-hidden="true"/>
     <DialogHeader className="text-left">
       <div className="sheet-chips"><span className={`sheet-chip sheet-chip-${mode}`}><ModeIcon size={13}/>{modeLabel}</span><span className={`sheet-live sheet-live-${live}`} role="status"><i/>{liveLabel}</span></div>
-      <DialogTitle className="sheet-title">{service.title}</DialogTitle>
+      <div className="sheet-head-row"><span className="sheet-thumb" aria-hidden><ServiceThumb service={service} /></span><DialogTitle className="sheet-title">{service.title}</DialogTitle></div>
       <DialogDescription className="sheet-meta">{service.category}{service.subcategory ? ` · ${service.subcategory}` : ''} · {service.delivery_time}</DialogDescription>
     </DialogHeader>
     <div className="sheet-price"><div><span>Total</span><strong>{money(service.price_cents)}</strong></div><p>{receives}</p></div>

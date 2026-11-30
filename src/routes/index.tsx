@@ -5,7 +5,8 @@ import { ShoppingCart, Search, LayoutGrid, Lightbulb, BookOpen, List, X, Chevron
 import { Button } from '@/components/ui/button';
 import { catalogQuery } from '@/lib/store.queries';
 import { serviceTypes, regions } from '@/lib/gsm-mapping';
-import { cheapestFirst, filterServices, money, pageHead, serviceMonogram, type Service } from '@/lib/store';
+import { ServiceThumb } from '@/components/store/service-thumb';
+import { cheapestFirst, filterServices, money, pageHead, type Service } from '@/lib/store';
 import { OrderDialog } from '@/components/store/order-dialog';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { problems, assistantBrands, matchesBrand, problemOf, profileOf, glossaryFor } from '@/lib/catalog-guide';
@@ -128,7 +129,7 @@ function StoreHome() {
 
       {!list.length ? <div className="empty-state"><PackageSearch /><h2>Nenhum serviço encontrado</h2><p>Tente outra ferramenta, marca ou sigla.</p></div>
         : view === 'grid' ? <div className="catalog-grid">{shown.map(s => <CatalogCard key={s.id} service={s} onOpen={() => setFilter({ ...noModo, q: query, service: s.id })} />)}</div>
-        : <div className="catalog-list">{shown.map(s => <Button variant="ghost" type="button" key={s.id} className="catalog-list-row" onClick={() => setFilter({ ...noModo, q: query, service: s.id })}><span className="catalog-list-thumb" aria-hidden>{serviceMonogram(s.title, s.brand)}</span><span className="catalog-list-content"><span className="catalog-list-title">{s.title}</span><span className="catalog-list-meta">{s.subcategory || s.category} · {s.delivery_time}</span></span><span className="catalog-list-price"><strong>{money(s.price_cents)}</strong><ChevronRight size={16} /></span></Button>)}</div>}
+        : <div className="catalog-list">{shown.map(s => <Button variant="ghost" type="button" key={s.id} className="catalog-list-row" onClick={() => setFilter({ ...noModo, q: query, service: s.id })}><span className="catalog-list-thumb" aria-hidden><ServiceThumb service={s} /></span><span className="catalog-list-content"><span className="catalog-list-title">{s.title}</span><span className="catalog-list-meta">{s.subcategory || s.category} · {s.delivery_time}</span></span><span className="catalog-list-price"><strong>{money(s.price_cents)}</strong><ChevronRight size={16} /></span></Button>)}</div>}
       {list.length > limit && <div className="load-more"><Button variant="outline" onClick={() => setLimit(limit + 48)}>Mostrar mais ({list.length - limit})</Button></div>}
       {settings.demo_mode && <div className="info-note warning-note mt-6">Loja em demonstração: preços e chave PIX são de teste. Nenhum valor é cobrado de verdade.</div>}
     </section>
@@ -149,7 +150,7 @@ function StoreHome() {
 
 function CatalogCard({ service, onOpen }: { service: Service; onOpen: () => void }) {
   return <Button variant="ghost" type="button" className="catalog-card" onClick={onOpen} aria-label={`${service.title} — ${money(service.price_cents)}`}>
-    <span className={`catalog-thumb ${tones[service.category] ?? ''}`}><span className="catalog-monogram">{serviceMonogram(service.title, service.brand)}</span><span className="catalog-thumb-tag">{service.category}</span></span>
+    <span className={`catalog-thumb ${tones[service.category] ?? ''}`}><ServiceThumb service={service} /><span className="catalog-thumb-tag">{service.category}</span></span>
     <span className="catalog-card-body">
       <span className="catalog-card-group">{profileOf(service)?.sub ?? (service.subcategory || service.group_name || service.brand)}</span>
       <span className="catalog-card-title">{service.title}{service.featured && <BadgeCheck size={14} className="catalog-verified" />}</span>
