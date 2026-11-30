@@ -35,10 +35,15 @@ export const orderSchema = z.object({
   notes: z.string().trim().max(1500), authorized: z.literal(true, { error: 'Confirme a autorização do proprietário.' }),
   paymentMethod: z.enum(['pix', 'carteira']).default('pix'),
 });
-/** Campos que o cliente preenche no pedido; serviços sem campos pedem só o modelo/usuário. */
-export function serviceFields(service: Pick<Service, 'required_fields'>): import('./gsm-mapping').ProviderField[] {
+/** Campos que o cliente preenche: os da API vencem; sem eles, aluguel não pede nada, créditos pedem a conta, o resto pede IMEI/série. */
+export function serviceFields(service: Pick<Service, 'required_fields'> & { category?: string }): import('./gsm-mapping').ProviderField[] {
   const list = Array.isArray(service.required_fields) ? (service.required_fields as unknown as import('./gsm-mapping').ProviderField[]) : [];
-  return list.length ? list : [{ key: 'device', label: 'Modelo do aparelho ou usuário', required: true }];
+  const rental = service.category === 'Aluguel de ferramentas';
+  // No aluguel o acesso aparece na tela do pedido: o pedido de contato inferido não é necessário.
+  const real = rental ? list.filter(f => !/receber o acesso/i.test(f.label)) : list;
+  if (real.length || rental) return real;
+  if (service.category === 'Créditos de ferramentas') return [{ key: 'IMEI', label: 'Usuário ou e-mail da sua conta na ferramenta', required: true }];
+  return [{ key: 'IMEI', label: 'IMEI ou número de série', required: true }];
 }
 export const topupSchema = z.object({
   amountCents: z.number().int().min(500, 'Valor mínimo de R$ 5,00.').max(1000000, 'Valor máximo de R$ 10.000,00.'),
@@ -79,6 +84,13 @@ export function servicePriority(s: { category?: string; title?: string; original
 /** Ordena por prioridade e, dentro de cada grupo, do mais barato para o mais caro. */
 export function cheapestFirst<T extends Pick<Service, 'price_cents'> & { category?: string; title?: string; original_title?: string | null }>(services: T[]): T[] {
   return [...services].sort((a, b) => servicePriority(a) - servicePriority(b) || a.price_cents - b.price_cents);
+}
+/** Filtros inteligentes da loja: preço máximo e ordenação (padrão = prioridade + mais barato). */
+export function smartFilter<T extends Pick<Service, 'price_cents'> & { category?: string; title?: string; original_title?: string | null }>(list: T[], opts: { maxCents?: number; ordem?: string }): T[] {
+  const base = opts.maxCents ? list.filter(s => s.price_cents <= opts.maxCents!) : list;
+  if (opts.ordem === 'caro') return [...base].sort((a, b) => b.price_cents - a.price_cents);
+  if (opts.ordem === 'preco') return [...base].sort((a, b) => a.price_cents - b.price_cents);
+  return cheapestFirst(base);
 }
 export function canSubmitReceipt(order: Pick<Order, 'status'>) { return order.status === 'aguardando_pagamento'; }
 export function canSubmitTopupReceipt(topup: Pick<WalletTopup, 'status'>) { return topup.status === 'aguardando_pagamento'; }

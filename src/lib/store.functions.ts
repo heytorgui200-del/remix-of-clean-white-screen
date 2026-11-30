@@ -143,7 +143,7 @@ export const updateServices = createServerFn({ method: 'POST' }).middleware([req
       category_id: z.string().uuid().optional(), active: z.boolean().optional(), featured: z.boolean().optional(),
       margin_pct: z.number().min(-50).max(1000).nullable().optional(), manual_price_cents: z.number().int().min(100).max(10000000).nullable().optional(),
       required_fields: z.array(z.object({ key: z.string().trim().min(1).max(60), label: z.string().trim().min(1).max(80), required: z.boolean(), pattern: z.string().max(100).optional() })).max(10).optional(),
-      is_new: z.boolean().optional(), image_url: z.string().trim().url().max(500).regex(/^https:\/\//).nullable().optional(),
+      is_new: z.boolean().optional(), image_url: z.string().trim().url().max(2000).regex(/^https:\/\//).nullable().optional(),
       service_type: z.string().trim().min(2).max(30).optional(), region: z.string().trim().min(2).max(30).optional(), subcategory: z.string().trim().max(60).optional(),
     }),
   }).parse(input)).handler(async ({ data, context }) => {

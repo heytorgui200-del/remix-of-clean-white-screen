@@ -1,17 +1,17 @@
 import { useMemo, useState } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useSuspenseQuery } from '@tanstack/react-query';
-import { ShoppingCart, Search, LayoutGrid, Lightbulb, BookOpen, List, X, ChevronRight, Smartphone, UnlockKeyhole, Clock3, KeyRound, SearchCheck, BadgeCheck, PackageSearch } from 'lucide-react';
+import { ShoppingCart, Search, LayoutGrid, Lightbulb, BookOpen, List, X, ChevronRight, Smartphone, UnlockKeyhole, Clock3, KeyRound, SearchCheck, BadgeCheck, PackageSearch, SlidersHorizontal } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { catalogQuery } from '@/lib/store.queries';
 import { serviceTypes, regions } from '@/lib/gsm-mapping';
 import { ServiceThumb } from '@/components/store/service-thumb';
-import { cheapestFirst, filterServices, money, pageHead, type Service } from '@/lib/store';
+import { smartFilter, filterServices, money, pageHead, type Service } from '@/lib/store';
 import { OrderDialog } from '@/components/store/order-dialog';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { problems, assistantBrands, matchesBrand, problemOf, profileOf, glossaryFor } from '@/lib/catalog-guide';
 
-type StoreSearch = { category?: string; service?: string; q?: string; brand?: string; tipo?: string; regiao?: string; modo?: string; marca?: string; problema?: string };
+type StoreSearch = { category?: string; service?: string; q?: string; brand?: string; tipo?: string; regiao?: string; modo?: string; marca?: string; problema?: string; max?: string; ordem?: string };
 const CONSULTAS = 'Consultas & checagens';
 const groupIcons: Record<string, typeof Smartphone> = { 'Aluguel de ferramentas': Clock3, 'Créditos de ferramentas': KeyRound, 'Serviços IMEI': Smartphone, FRP: Smartphone, Desbloqueio: UnlockKeyhole, Aluguel: Clock3, 'Licenças': KeyRound, Consultas: SearchCheck, [CONSULTAS]: SearchCheck };
 const tones: Record<string, string> = { 'Aluguel de ferramentas': 'tone-amber', 'Créditos de ferramentas': 'tone-green', 'Serviços IMEI': 'tone-blue', FRP: 'tone-blue', Desbloqueio: 'tone-slate', Aluguel: 'tone-amber', 'Licenças': 'tone-green', Consultas: 'tone-blue', [CONSULTAS]: 'tone-blue' };
@@ -19,7 +19,7 @@ const tones: Record<string, string> = { 'Aluguel de ferramentas': 'tone-amber', 
 export const Route = createFileRoute('/')({
   validateSearch: (input: Record<string, unknown>): StoreSearch => {
     const out: StoreSearch = {};
-    for (const key of ['category', 'service', 'q', 'brand', 'tipo', 'regiao', 'modo', 'marca', 'problema'] as const) { const v = input[key]; if (typeof v === 'string' && v) out[key] = v; }
+    for (const key of ['category', 'service', 'q', 'brand', 'tipo', 'regiao', 'modo', 'marca', 'problema', 'max', 'ordem'] as const) { const v = input[key]; if (typeof v === 'string' && v) out[key] = v; }
     return out;
   },
   head: () => pageHead('Remoção FRP, desbloqueio MDM e serviços GSM', 'Aluguel de ferramentas, serviços FRP e MDM e consultas IMEI. Recarregue via PIX, compre com saldo e acompanhe a entrega na QuebrouFRP.'),
@@ -62,12 +62,17 @@ function StoreHome() {
   }, [services, category]);
   const visibleChips = chips.filter(([b]) => !chipQ || b.toLowerCase().includes(chipQ.toLowerCase()));
 
-  const list = cheapestFirst(filterServices(services.filter(s => (!category || inBlock(s, category)) && (!marca || matchesBrand(s, marca)) && (!problema || problemOf(s) === problema)), 'Todos', query, '')
-    .filter(s => (!brand || (s.subcategory || s.brand) === brand) && (category !== 'Serviços IMEI' || ((!tipo || s.service_type === tipo) && (!regiao || s.region === regiao)))));
+  const maxCents = Math.max(0, Math.round(Number(search.max ?? '') || 0)) * 100;
+  const ordem = search.ordem ?? '';
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const list = smartFilter(filterServices(services.filter(s => (!category || inBlock(s, category)) && (!marca || matchesBrand(s, marca)) && (!problema || problemOf(s) === problema)), 'Todos', query, '')
+    .filter(s => (!brand || (s.subcategory || s.brand) === brand) && (!regiao || s.region === regiao) && (category !== 'Serviços IMEI' || !tipo || s.service_type === tipo)), { maxCents, ordem });
   const shown = list.slice(0, limit);
   const selected = services.find(s => s.id === search.service);
   const setFilter = (next: StoreSearch) => { setLimit(48); void navigate({ search: next, resetScroll: false }); };
-  const hasFilters = !!(category || brand || query || tipo || regiao || marca || problema);
+  const hasFilters = !!(category || brand || query || tipo || regiao || marca || problema || maxCents || ordem);
+  const patch = (k: 'regiao' | 'max' | 'ordem' | 'marca' | 'problema', v: string) => { const { service: _s, modo: _mm, [k]: _old, ...rest } = search; setFilter({ ...rest, ...(v ? { [k]: v } : {}) }); };
+  const regionCounts = regions.map(r => [r, services.filter(s => s.region === r).length] as const).filter(([, n]) => n > 0);
   const term = glossaryFor(query);
   const liveOpen = query.trim().length >= 2;
   const assistantOpen = search.modo === 'facil';
@@ -110,11 +115,27 @@ function StoreHome() {
         </div>
       </div>}
 
+      <div className="smart-chips" aria-label="Filtros rápidos">
+        <button type="button" className="brand-chip" data-active={!regiao && !maxCents} onClick={() => { const { regiao: _r, max: _x, service: _s, ...rest } = noModo; setFilter(rest); }}>Todos</button>
+        {(['Brasil', 'EUA', 'Global'] as const).map(r => <button type="button" key={r} className="brand-chip" data-active={regiao === r} onClick={() => patch('regiao', regiao === r ? '' : r)}>{r}</button>)}
+        <button type="button" className="brand-chip" data-active={maxCents === 5000} onClick={() => patch('max', maxCents === 5000 ? '' : '50')}>Até R$ 50</button>
+        <button type="button" className="brand-chip smart-more" onClick={() => setFiltersOpen(true)}><SlidersHorizontal size={13} />Filtros</button>
+      </div>
+      <Dialog open={filtersOpen} onOpenChange={setFiltersOpen}><DialogContent className="dialog-scroll sheet">
+        <div className="sheet-grip" aria-hidden="true"/>
+        <DialogHeader className="text-left"><DialogTitle>Filtros</DialogTitle><DialogDescription>Combine como quiser. {list.length} serviços agora.</DialogDescription></DialogHeader>
+        <div className="smart-group"><p className="level-label">Ordenar</p><div className="brand-strip">{([['', 'Recomendado'], ['preco', 'Mais baratos'], ['caro', 'Mais caros']] as const).map(([k, l]) => <button type="button" key={k} className="brand-chip" data-active={ordem === k} onClick={() => patch('ordem', k)}>{l}</button>)}</div></div>
+        <div className="smart-group"><p className="level-label">Preço até</p><div className="brand-strip">{([['', 'Qualquer'], ['20', 'R$ 20'], ['50', 'R$ 50'], ['100', 'R$ 100'], ['300', 'R$ 300']] as const).map(([k, l]) => <button type="button" key={k} className="brand-chip" data-active={(maxCents ? String(maxCents / 100) : '') === k} onClick={() => patch('max', k)}>{l}</button>)}</div></div>
+        <div className="smart-group"><p className="level-label">País / região</p><div className="brand-strip"><button type="button" className="brand-chip" data-active={!regiao} onClick={() => patch('regiao', '')}>Todos</button>{regionCounts.map(([r, n]) => <button type="button" key={r} className="brand-chip" data-active={regiao === r} onClick={() => patch('regiao', r)}>{r} <small>({n})</small></button>)}</div></div>
+        <div className="smart-group"><p className="level-label">Finalidade</p><div className="brand-strip"><button type="button" className="brand-chip" data-active={!problema} onClick={() => patch('problema', '')}>Todas</button>{problemCounts.map(p => <button type="button" key={p.key} className="brand-chip" data-active={problema === p.key} onClick={() => patch('problema', p.key)}>{p.label} <small>({p.n})</small></button>)}</div></div>
+        <div className="smart-group"><p className="level-label">Marca</p><div className="brand-strip"><button type="button" className="brand-chip" data-active={!marca} onClick={() => patch('marca', '')}>Todas</button>{brandCounts.map(([b, n]) => <button type="button" key={b} className="brand-chip" data-active={marca === b} onClick={() => patch('marca', b)}>{b} <small>({n})</small></button>)}</div></div>
+        <div className="sheet-row"><Button variant="outline" type="button" onClick={() => { setQuery(''); setFilter({}); }}>Limpar tudo</Button><Button type="button" onClick={() => setFiltersOpen(false)}>Ver {list.length} serviços</Button></div>
+      </DialogContent></Dialog>
+
       <div className="filter-bar">
         <div className="filter-bar-left"><strong>{brand || category || 'Todos os serviços'}</strong><span className="text-xs text-muted-foreground">({list.length})</span></div>
         <div className="filter-bar-right">
           {category === 'Serviços IMEI' && <select aria-label="Tipo de serviço" value={tipo} onChange={e => { const { service: _s, tipo: _t, ...rest } = noModo; setFilter({ ...rest, ...(e.target.value ? { tipo: e.target.value } : {}) }); }} className="text-xs w-auto py-2"><option value="">Todos os tipos</option>{Object.entries(serviceTypes).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>}
-          {category === 'Serviços IMEI' && <select aria-label="Região" value={regiao} onChange={e => { const { service: _s, regiao: _r, ...rest } = noModo; setFilter({ ...rest, ...(e.target.value ? { regiao: e.target.value } : {}) }); }} className="text-xs w-auto py-2"><option value="">Todas as regiões</option>{regions.map(r => <option key={r} value={r}>{r}</option>)}</select>}
           <div className="view-toggle"><Button variant="ghost" size="icon" type="button" aria-label="Grade" title="Grade" aria-pressed={view === 'grid'} data-active={view === 'grid'} onClick={() => setView('grid')}><LayoutGrid size={17} /></Button><Button variant="ghost" size="icon" type="button" aria-label="Lista" title="Lista" aria-pressed={view === 'list'} data-active={view === 'list'} onClick={() => setView('list')}><List size={17} /></Button></div>
         </div>
       </div>
@@ -124,6 +145,8 @@ function StoreHome() {
         {query && <span className="filter-chip">“{query}”</span>}
         {tipo && <span className="filter-chip">{serviceTypes[tipo] ?? tipo}</span>}
         {regiao && <span className="filter-chip">{regiao}</span>}
+        {maxCents > 0 && <span className="filter-chip">Até {money(maxCents)}</span>}
+        {ordem && <span className="filter-chip">{ordem === 'caro' ? 'Mais caros' : 'Mais baratos'}</span>}
         <Button variant="ghost" size="sm" type="button" className="filter-chip clear" onClick={() => { setQuery(''); setFilter({}); }}><X size={14} />Limpar tudo</Button>
       </div>}
 

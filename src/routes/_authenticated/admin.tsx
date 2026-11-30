@@ -9,6 +9,7 @@ import { updateServices, translateServices, saveCategory, updateOrderStatus, sav
 import { serviceTypes, regions } from '@/lib/gsm-mapping';
 import { providerLabels } from '@/lib/providers';
 import { ServiceThumb } from '@/components/store/service-thumb';
+import { uploadServiceImage } from '@/lib/service-image-upload';
 import { topupStatusLabels, money, pageHead, statusLabels, orderStatuses, type WalletTopup, type Order, type Service, type StoreSettings } from '@/lib/store';
 import { supabase } from '@/integrations/supabase/client';
 
@@ -291,7 +292,7 @@ function ServicesPanel({ services, settings, categories, runs }: { services: Ser
       <input value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar serviço…" className="text-xs max-w-xs" />
       <select aria-label="Filtrar por categoria" value={cat} onChange={e => setCat(e.target.value)} className="text-xs w-auto"><option value="">Todas as categorias</option>{categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
       <select aria-label="Filtrar por status" value={status} onChange={e => setStatus(e.target.value as typeof status)} className="text-xs w-auto"><option value="todos">Todos</option><option value="ativos">Ativos</option><option value="inativos">Inativos</option><option value="novos">Novos</option><option value="sem-traducao">Sem tradução</option></select>
-      <span className="text-xs text-muted-foreground">{list.length} resultados</span>
+      <span className="text-xs text-muted-foreground">{list.length} resultados</span>{list.length > 0 && <Button size="sm" variant="ghost" onClick={() => setSelected(new Set(list.map(s => s.id)))}>Selecionar os {list.length}</Button>}
     </div>
     {ids.length > 0 && <div className="flex gap-2 flex-wrap items-center info-note mb-3 text-xs">
       <strong>{ids.length} selecionados</strong>
@@ -300,6 +301,9 @@ function ServicesPanel({ services, settings, categories, runs }: { services: Ser
       <Button size="sm" variant="outline" disabled={busy} onClick={() => void run(() => update(ids, { is_new: false }), 'Marcados como revisados.')}>Marcar revisado</Button>
       <select aria-label="Mover para categoria" className="text-xs w-auto" value="" onChange={e => { const v = e.target.value; if (v) void run(() => update(ids, { category_id: v }), 'Categoria alterada.'); }}><option value="">Mover para…</option>{categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
       <select aria-label="Definir região" className="text-xs w-auto" value="" onChange={e => { const v = e.target.value; if (v) void run(() => update(ids, { region: v }), 'Região alterada.'); }}><option value="">Região…</option>{regions.map(r => <option key={r} value={r}>{r}</option>)}</select>
+      <label className="text-xs font-semibold cursor-pointer underline" htmlFor="bulk_image">Imagem do combo</label><input id="bulk_image" type="file" accept="image/*" className="sr-only" disabled={busy} onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void run(async () => { const url = await uploadServiceImage(f); await update(ids, { image_url: url }); }, `Imagem aplicada em ${ids.length} serviços.`); }} />
+      <Button size="sm" variant="outline" disabled={busy} onClick={() => { const url = prompt('Link https da imagem para todos os selecionados:')?.trim(); if (url) void run(() => update(ids, { image_url: url }), `Imagem aplicada em ${ids.length} serviços.`); }}>Imagem por link</Button>
+      <Button size="sm" variant="outline" disabled={busy} onClick={() => void run(() => update(ids, { image_url: null }), 'Voltou ao logo automático.')}>Logo automático</Button>
       <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>Limpar</Button>
     </div>}
     {message && <p className="info-note mb-3 text-xs">{message}</p>}
@@ -329,13 +333,15 @@ function ServiceForm({ service, onDone }: { service: Service; onDone: () => void
   const [message, setMessage] = useState('');
   const initial = Array.isArray(service.required_fields) ? (service.required_fields as unknown as Field[]) : [];
   const [fields, setFields] = useState<Field[]>(initial);
+  const [imageUrl, setImageUrl] = useState(service.image_url ?? '');
+  const [uploading, setUploading] = useState(false);
   const update = useUpdate();
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setMessage('');
     const form = new FormData(event.currentTarget);
     const priceRaw = String(form.get('manual_price') ?? '').trim().replace(',', '.');
     const description = String(form.get('description') ?? '').trim();
-    const image = String(form.get('image_url') ?? '').trim();
+    const image = imageUrl.trim();
     try {
       await update([service.id], {
         ...(image !== (service.image_url ?? '') ? { image_url: image || null } : {}),
@@ -350,7 +356,8 @@ function ServiceForm({ service, onDone }: { service: Service; onDone: () => void
   return <form onSubmit={submit} className="form-stack bg-card border p-5 rounded-lg mb-4">
     <div className="eyebrow">Editando: {service.title}</div>
     <p className="text-[11px] text-muted-foreground m-0">Original: {service.original_title}{service.locked_fields.length ? ` · protegido da sincronização: ${service.locked_fields.join(', ')}` : ''}</p>
-    <div className="form-field"><label htmlFor="image_url">Imagem (link https) <span className="text-muted-foreground font-normal">vazio = logo automático</span></label><div className="flex gap-2 items-center"><span className="admin-thumb" aria-hidden><ServiceThumb service={service} /></span><input id="image_url" name="image_url" type="url" maxLength={500} placeholder="https://…/imagem.png" defaultValue={service.image_url ?? ''} /></div></div>
+    <div className="form-field"><label htmlFor="image_url">Imagem (link https) <span className="text-muted-foreground font-normal">vazio = logo automático</span></label><div className="flex gap-2 items-center"><span className="admin-thumb" aria-hidden><ServiceThumb service={service} /></span><input id="image_url" name="image_url" type="url" maxLength={2000} placeholder="https://…/imagem.png" value={imageUrl} onChange={e => setImageUrl(e.target.value)} /></div>
+      <div className="flex gap-2 items-center mt-2"><label className="text-xs font-semibold cursor-pointer underline" htmlFor="image_file">{uploading ? 'Enviando…' : 'Enviar imagem do aparelho'}</label><input id="image_file" type="file" accept="image/*" className="sr-only" disabled={uploading} onChange={e => { const f = e.target.files?.[0]; if (!f) return; setUploading(true); setMessage(''); uploadServiceImage(f).then(setImageUrl).catch(err => setMessage(errMsg(err, 'Falha no envio.'))).finally(() => setUploading(false)); }} />{imageUrl && <Button type="button" size="sm" variant="ghost" onClick={() => setImageUrl('')}>Voltar ao logo automático</Button>}</div></div>
     <div className="form-field"><label htmlFor="description">Descrição (PT-BR)</label><textarea id="description" name="description" rows={3} maxLength={1500} defaultValue={service.description} /></div>
     <div className="form-field"><label htmlFor="manual_price">Preço manual (R$) <span className="text-muted-foreground font-normal">vazio = calculado pela margem</span></label><input id="manual_price" name="manual_price" type="number" min="1" step="0.01" defaultValue={service.manual_price_cents !== null ? service.manual_price_cents / 100 : ''} /></div>
     <div className="form-field"><label>Campos que o cliente preenche</label>
