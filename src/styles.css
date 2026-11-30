@@ -374,3 +374,19 @@
   .mode-switch button { padding:10px; font-size:13px; }
   .problem-grid { grid-template-columns:1fr 1fr; }
 }
+
+/* Bancada técnica: hierarquia nível 1 (blocos) → nível 2 (ferramenta/marca) */
+.beginner-banner { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:12px; margin:14px 0 18px; padding:12px 14px; border:1px dashed var(--border); border-radius:14px; background:var(--secondary); }
+.beginner-banner svg { color:var(--primary); }
+.beginner-banner div { display:flex; flex-direction:column; min-width:0; font-size:13px; }
+.beginner-banner span { color:var(--muted-foreground); font-size:12px; }
+.level-label { font-size:12px; font-weight:800; text-transform:uppercase; letter-spacing:.06em; color:var(--muted-foreground); margin:0 0 8px; }
+.level-label span { text-transform:none; letter-spacing:0; font-weight:500; }
+.bench-blocks { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin-bottom:16px; }
+.bench-block { display:flex; flex-direction:column; align-items:flex-start; gap:6px; padding:16px; border:1.5px solid var(--border); border-radius:14px; background:var(--card); color:var(--foreground); text-align:left; font-size:15px; font-weight:800; cursor:pointer; transition:border-color .15s, background .15s; }
+.bench-block svg { color:var(--primary); }
+.bench-block small { font-size:12px; font-weight:500; color:var(--muted-foreground); }
+.bench-block[data-active=true] { border-color:var(--primary); background:var(--primary-soft); box-shadow:0 0 0 3px color-mix(in oklab, var(--primary) 15%, transparent); }
+.sub-level { margin:0 0 16px; padding:12px 14px; border-left:3px solid var(--primary); background:var(--card); border-radius:0 12px 12px 0; }
+.sub-level-head { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+@media(max-width:767px) { .bench-blocks { grid-template-columns:1fr 1fr; gap:8px; } .bench-block { padding:12px; font-size:13px; } .beginner-banner { grid-template-columns:auto minmax(0,1fr); } .beginner-banner button { grid-column:1 / -1; } }

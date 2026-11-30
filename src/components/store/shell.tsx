@@ -65,7 +65,7 @@ export function StoreShell({ children }: { children: ReactNode }) {
     <nav className="app-dock" aria-label="Atalhos">
       <Link to="/" search={{}} className="dock-item"><Store size={19} /><span>Início</span></Link>
       <Link to="/" search={{ modo: 'facil' }} className="dock-item"><Compass size={19} /><span>Assistente</span></Link>
-      <Link to="/" search={{ modo: 'tecnico', category: 'Aluguel de ferramentas' }} className="dock-item"><Clock3 size={19} /><span>Ferramentas</span></Link>
+      <Link to="/" search={{ category: 'Aluguel de ferramentas' }} className="dock-item"><Clock3 size={19} /><span>Ferramentas</span></Link>
       <button type="button" className="dock-item" onClick={() => { setSearchOpen(true); }}><Search size={19} /><span>Buscar</span></button>
       <Link to="/minha-conta" className="dock-item"><Package size={19} /><span>Pedidos</span></Link>
     </nav>
