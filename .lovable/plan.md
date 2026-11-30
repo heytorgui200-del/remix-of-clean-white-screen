@@ -1,31 +1,43 @@
-# Menu GPS da QuebrouFRP
+# Dois fornecedores, imagens e pedido sob medida
 
-## Conceito escolhido
-Criar um menu que funcione como um GPS da loja: o cliente informa o que quer fazer e o site reduz milhares de serviços a poucas opções claras. O visual será diferente, mas a prioridade é encontrar rápido sem conhecer siglas ou códigos.
+## Objetivo
+A loja passa a vender serviços do GSM Global Server e da nova API juntos, com o mesmo preço (custo × câmbio × 1,30), imagem em cada serviço, formulário de compra que pede exatamente o que cada fornecedor exige, e painel admin dividido por fornecedor.
 
-## Experiência nova
-- **Cabeçalho mais limpo:** logotipo, busca em destaque, saldo, pedidos e conta. Os atalhos secundários ficam em um menu organizado, sem disputar espaço.
-- **“O que você precisa?” no início da loja:** atalhos grandes por objetivo, como Desbloquear aparelho, Consultar aparelho, Alugar ferramenta, Créditos e ativações e Redes sociais. Os nomes e a ordem definitivos seguirão o PDF que você enviar.
-- **Gaveta de categorias e ferramentas:** botão visível em todas as telas; abre um painel com pesquisa própria, grupos sanfonados, marcas/ferramentas e quantidade de serviços. No celular ocupa quase toda a tela para facilitar o toque; no computador abre ao lado do catálogo.
-- **Busca inteligente:** encontra nome traduzido, nome original, ferramenta, marca e siglas conhecidas. Também aceita termos do cliente, como “Google” para FRP e “Buscar iPhone” para FMI, mostrando resultados agrupados em vez de uma lista confusa.
-- **Memória de navegação:** atalhos para categorias e ferramentas vistas recentemente; favoritos podem ser marcados sem alterar o catálogo nem os pedidos.
-- **Caminho sempre visível:** mostra Categoria → Ferramenta/Marca → filtros escolhidos, com botão para voltar ou limpar. O cliente nunca fica sem saber onde está.
-- **Barra fixa no celular:** Loja, Buscar, Categorias e Pedidos sempre acessíveis. Saldo e conta continuam no cabeçalho. Assim, a lateral de categorias, que hoje some no celular, terá uma substituta completa.
+## Etapa 0 — Conferir a nova API (primeiro passo, sem mexer na loja)
+- Ler saldo e uma amostra do catálogo com as credenciais guardadas.
+- Descobrir o formato: nome dos serviços, preço, prazo, e quais dados cada serviço pede (IMEI, série, usuário, e-mail, etc.).
+- Se a API não informar os campos, usar a mesma detecção por tipo já usada hoje (aluguel, créditos, IMEI, série).
 
-## Como o PDF entra
-- Usar o PDF como fonte da hierarquia, dos nomes e da ordem dos menus.
-- Encaixar os serviços atuais nessa estrutura sem apagar categorias, alterar preços ou mudar o checkout.
-- Se algum grupo do PDF misturar serviços incompatíveis, sinalizar antes de aplicar e propor a divisão mais clara.
+## Etapa 1 — Separar fornecedores
+- Cada serviço e pedido guarda de qual fornecedor veio.
+- Identificador com prefixo (`gsm:10`, `p2:10`) para que um fornecedor nunca apague ou misture os serviços do outro.
+
+## Etapa 2 — Preço único (30%)
+- Mesma fórmula para os dois; mudar margem ou câmbio no admin recalcula ambos.
+- Preço manual, margem do serviço e da categoria continuam com prioridade.
+
+## Etapa 3 — Imagens
+- Automático: logo da ferramenta/marca detectado pelo nome (UnlockTool, Chimera, Griffin, Samsung, Apple, Motorola, Xiaomi…).
+- Manual: campo de imagem por serviço no admin (link ou envio), com prioridade sobre o automático.
+- Exibir na lista, na grade e no topo da janela de compra, sem esticar no celular.
+
+## Etapa 4 — Compra sob medida
+- Na sincronização, salvar os dados exigidos por serviço de cada API.
+- A janela de compra mostra só esses campos, com validação (ex.: IMEI inválido bloqueia).
+- O envio monta o pedido no formato exato do fornecedor de origem.
+
+## Etapa 5 — Painel admin dividido
+- Saldo de cada fornecedor lado a lado, alerta abaixo de US$ 5.
+- Abas: Todos | GSM Global | Nova API.
+- Botões: sincronizar cada um ou ambos; histórico mostra qual fornecedor.
+
+## Etapa 6 — Envio automático
+- Pedido pago com saldo vai para o fornecedor do serviço; status e resultado aparecem na tela do pedido; falha devolve o saldo.
+- Modo demonstração continua impedindo envio real.
 
 ## Detalhes técnicos
-- Atualizar `src/components/store/shell.tsx` para o novo cabeçalho, gaveta e navegação móvel.
-- Reorganizar a navegação do catálogo em `src/routes/index.tsx`, preservando os parâmetros atuais de URL (`category`, `brand`, `q`, `tipo`, `regiao` e `service`) para links existentes continuarem funcionando.
-- Criar um componente separado para a gaveta de categorias e manter a busca/filtragem reutilizável.
-- Definir os novos estilos com os tokens existentes em `src/styles.css`, inclusive modo escuro, foco por teclado e movimento reduzido.
-- Não alterar banco, fornecedor, margens, pagamento ou envio de pedidos nesta etapa.
-
-## Conferência antes de entregar
-- Testar no celular de 432 px e no computador: abrir categorias, pesquisar ferramenta, escolher serviço, voltar e limpar filtros.
-- Conferir busca por nome original, sigla e termo comum; teclado, leitores de tela e modo escuro.
-- Abrir um serviço pelo menu novo e confirmar que o diálogo de compra continua correto.
-- Rodar os testes existentes e conferir o build antes de concluir.
+- Migração: `services.provider text default 'gsm_global'`, `services.image_url text`, `orders.provider text`; backfill dos existentes como `gsm_global` e prefixo `gsm:` em `provider_service_id` (ajustando `catalog-guide-map` e `admin_sync_services` para aceitar prefixo).
+- Novo driver `provider2.server.ts` com a mesma interface do `gsm-provider.server.ts` (`getAccountInfo`, `fetchServiceList`, `submitProviderOrder`, `getProviderOrderStatus`); `store.dispatch.server.ts` escolhe o driver por `provider`.
+- `catalog-sync.server.ts` recebe o fornecedor como parâmetro; cron sincroniza ambos.
+- Imagens: bucket público `service-images`; mapa de logos em `service-logos.ts`.
+- Testes: prefixo não colide, preço 30% igual nos dois, despacho escolhe o driver certo.
