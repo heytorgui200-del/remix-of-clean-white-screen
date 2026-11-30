@@ -55,7 +55,7 @@ export function OrderDialog({ service, open, onOpenChange }: { service: Service;
   const ModeIcon = mode === 'aluguel' ? KeyRound : mode === 'remoto' ? MonitorSmartphone : ScanLine;
   const modeLabel = mode === 'aluguel' ? (hrs ? `${hrs}h de acesso` : 'Chave digital') : mode === 'remoto' ? 'Remoto via PC' : 'Direto no servidor';
   const profile = profileOf(service);
-  return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent className="dialog-scroll sheet">
+  return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent className="dialog-scroll sheet max-sm:left-0 max-sm:right-0 max-sm:top-auto max-sm:bottom-0 max-sm:translate-x-0 max-sm:translate-y-0 max-sm:max-w-none max-sm:rounded-b-none max-sm:data-[state=open]:zoom-in-100 max-sm:data-[state=closed]:zoom-out-100 max-sm:data-[state=open]:slide-in-from-bottom max-sm:data-[state=closed]:slide-out-to-bottom">
     <div className="sheet-grip" aria-hidden="true"/>
     <DialogHeader className="text-left">
       <div className="sheet-chips"><span className={`sheet-chip sheet-chip-${mode}`}><ModeIcon size={13}/>{modeLabel}</span><span className={`sheet-live sheet-live-${live}`} role="status"><i/>{liveLabel}</span></div>

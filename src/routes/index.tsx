@@ -121,7 +121,7 @@ function StoreHome() {
         <button type="button" className="brand-chip" data-active={maxCents === 5000} onClick={() => patch('max', maxCents === 5000 ? '' : '50')}>Até R$ 50</button>
         <button type="button" className="brand-chip smart-more" onClick={() => setFiltersOpen(true)}><SlidersHorizontal size={13} />Filtros</button>
       </div>
-      <Dialog open={filtersOpen} onOpenChange={setFiltersOpen}><DialogContent className="dialog-scroll sheet">
+      <Dialog open={filtersOpen} onOpenChange={setFiltersOpen}><DialogContent className="dialog-scroll sheet max-sm:left-0 max-sm:right-0 max-sm:top-auto max-sm:bottom-0 max-sm:translate-x-0 max-sm:translate-y-0 max-sm:max-w-none max-sm:rounded-b-none max-sm:data-[state=open]:zoom-in-100 max-sm:data-[state=closed]:zoom-out-100 max-sm:data-[state=open]:slide-in-from-bottom max-sm:data-[state=closed]:slide-out-to-bottom">
         <div className="sheet-grip" aria-hidden="true"/>
         <DialogHeader className="text-left"><DialogTitle>Filtros</DialogTitle><DialogDescription>Combine como quiser. {list.length} serviços agora.</DialogDescription></DialogHeader>
         <div className="smart-group"><p className="level-label">Ordenar</p><div className="brand-strip">{([['', 'Recomendado'], ['preco', 'Mais baratos'], ['caro', 'Mais caros']] as const).map(([k, l]) => <button type="button" key={k} className="brand-chip" data-active={ordem === k} onClick={() => patch('ordem', k)}>{l}</button>)}</div></div>
