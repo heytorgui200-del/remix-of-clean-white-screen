@@ -84,11 +84,11 @@ export function StoreShell({ children }: { children: ReactNode }) {
       <div className="site-container">
         <div className="footer-main">
           <div><Brand /><p>Aluguel de ferramentas e serviços GSM. Recarregue via PIX e compre com saldo.</p></div>
-          <nav className="footer-links" aria-label="Rodapé"><Link to="/">Loja</Link><Link to="/carteira">Carteira</Link><Link to="/como-funciona">Como funciona</Link><Link to="/suporte">Suporte</Link><Link to="/admin">{isAdmin ? 'Administração' : 'Área administrativa'}</Link></nav>
+          <nav className="footer-links" aria-label="Rodapé"><Link to="/">Loja</Link><Link to="/carteira">Carteira</Link><Link to="/como-funciona">Como funciona</Link><Link to="/suporte">Suporte</Link><Link to="/termos">Termos de Uso</Link><Link to="/privacidade">Privacidade</Link><Link to="/admin">{isAdmin ? 'Administração' : 'Área administrativa'}</Link></nav>
         </div>
         <div className="footer-bottom">
           <p>© 2026 QuebrouFRP. {settings.demo_mode ? 'Ambiente de demonstração — valores de teste.' : 'Todos os direitos reservados.'}</p>
-          <span className="flex items-center gap-2"><ShieldCheck size={12} />Serviços com autorização do proprietário<span className="mx-1">·</span><Zap size={12} className="text-primary" />PIX e Carteira</span>
+          <span className="flex items-center gap-2"><ShieldCheck size={12} />Plataforma para técnicos +18 · proibido aparelho de origem ilícita<span className="mx-1">·</span><Zap size={12} className="text-primary" />PIX e Carteira</span>
         </div>
       </div>
     </footer>

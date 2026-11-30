@@ -14,8 +14,10 @@ import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ComoFuncionaRouteImport } from './routes/como-funciona'
 import { Route as LojaRouteImport } from './routes/loja'
+import { Route as PrivacidadeRouteImport } from './routes/privacidade'
 import { Route as RevendaRouteImport } from './routes/revenda'
 import { Route as SuporteRouteImport } from './routes/suporte'
+import { Route as TermosRouteImport } from './routes/termos'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedCarteiraRouteImport } from './routes/_authenticated/carteira'
 import { Route as AuthenticatedMinhaContaRouteImport } from './routes/_authenticated/minha-conta'
@@ -46,6 +48,11 @@ const LojaRoute = LojaRouteImport.update({
   path: '/loja',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PrivacidadeRoute = PrivacidadeRouteImport.update({
+  id: '/privacidade',
+  path: '/privacidade',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RevendaRoute = RevendaRouteImport.update({
   id: '/revenda',
   path: '/revenda',
@@ -54,6 +61,11 @@ const RevendaRoute = RevendaRouteImport.update({
 const SuporteRoute = SuporteRouteImport.update({
   id: '/suporte',
   path: '/suporte',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TermosRoute = TermosRouteImport.update({
+  id: '/termos',
+  path: '/termos',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
@@ -88,8 +100,10 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/como-funciona': typeof ComoFuncionaRoute
   '/loja': typeof LojaRoute
+  '/privacidade': typeof PrivacidadeRoute
   '/revenda': typeof RevendaRoute
   '/suporte': typeof SuporteRoute
+  '/termos': typeof TermosRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/carteira': typeof AuthenticatedCarteiraRoute
   '/minha-conta': typeof AuthenticatedMinhaContaRoute
@@ -101,8 +115,10 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/como-funciona': typeof ComoFuncionaRoute
   '/loja': typeof LojaRoute
+  '/privacidade': typeof PrivacidadeRoute
   '/revenda': typeof RevendaRoute
   '/suporte': typeof SuporteRoute
+  '/termos': typeof TermosRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/carteira': typeof AuthenticatedCarteiraRoute
   '/minha-conta': typeof AuthenticatedMinhaContaRoute
@@ -116,8 +132,10 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/como-funciona': typeof ComoFuncionaRoute
   '/loja': typeof LojaRoute
+  '/privacidade': typeof PrivacidadeRoute
   '/revenda': typeof RevendaRoute
   '/suporte': typeof SuporteRoute
+  '/termos': typeof TermosRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/carteira': typeof AuthenticatedCarteiraRoute
   '/_authenticated/minha-conta': typeof AuthenticatedMinhaContaRoute
@@ -131,8 +149,10 @@ export interface FileRouteTypes {
     | '/auth'
     | '/como-funciona'
     | '/loja'
+    | '/privacidade'
     | '/revenda'
     | '/suporte'
+    | '/termos'
     | '/admin'
     | '/carteira'
     | '/minha-conta'
@@ -144,8 +164,10 @@ export interface FileRouteTypes {
     | '/auth'
     | '/como-funciona'
     | '/loja'
+    | '/privacidade'
     | '/revenda'
     | '/suporte'
+    | '/termos'
     | '/admin'
     | '/carteira'
     | '/minha-conta'
@@ -158,8 +180,10 @@ export interface FileRouteTypes {
     | '/auth'
     | '/como-funciona'
     | '/loja'
+    | '/privacidade'
     | '/revenda'
     | '/suporte'
+    | '/termos'
     | '/_authenticated/admin'
     | '/_authenticated/carteira'
     | '/_authenticated/minha-conta'
@@ -173,8 +197,10 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   ComoFuncionaRoute: typeof ComoFuncionaRoute
   LojaRoute: typeof LojaRoute
+  PrivacidadeRoute: typeof PrivacidadeRoute
   RevendaRoute: typeof RevendaRoute
   SuporteRoute: typeof SuporteRoute
+  TermosRoute: typeof TermosRoute
   ApiPublicCronSyncServicesRoute: typeof ApiPublicCronSyncServicesRoute
 }
 
@@ -215,6 +241,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LojaRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/privacidade': {
+      id: '/privacidade'
+      path: '/privacidade'
+      fullPath: '/privacidade'
+      preLoaderRoute: typeof PrivacidadeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/revenda': {
       id: '/revenda'
       path: '/revenda'
@@ -227,6 +260,13 @@ declare module '@tanstack/react-router' {
       path: '/suporte'
       fullPath: '/suporte'
       preLoaderRoute: typeof SuporteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/termos': {
+      id: '/termos'
+      path: '/termos'
+      fullPath: '/termos'
+      preLoaderRoute: typeof TermosRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/admin': {
@@ -290,8 +330,10 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   ComoFuncionaRoute: ComoFuncionaRoute,
   LojaRoute: LojaRoute,
+  PrivacidadeRoute: PrivacidadeRoute,
   RevendaRoute: RevendaRoute,
   SuporteRoute: SuporteRoute,
+  TermosRoute: TermosRoute,
   ApiPublicCronSyncServicesRoute: ApiPublicCronSyncServicesRoute,
 }
 export const routeTree = rootRouteImport

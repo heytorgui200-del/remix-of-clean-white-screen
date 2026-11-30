@@ -672,3 +672,10 @@ input[type=checkbox] { min-height: 18px; min-width: 18px; }
  .admin-row > div:last-child:has(button) { display: flex; flex-wrap: wrap; gap: 8px; }
  .admin-row > div:last-child:has(button) > button { flex: 1 1 120px; }
 }
+
+.legal-doc { max-width: 760px; display: grid; gap: 0.9rem; line-height: 1.65; }
+.legal-doc h2 { font-size: 1.05rem; font-weight: 700; margin-top: 1rem; }
+.legal-doc p { margin: 0.35rem 0; }
+.legal-doc a { text-decoration: underline; }
+.legal-meta { font-size: 0.8rem; color: var(--muted-foreground); }
+.sheet-warning { font-size: 0.72rem; color: var(--muted-foreground); margin: 0; }

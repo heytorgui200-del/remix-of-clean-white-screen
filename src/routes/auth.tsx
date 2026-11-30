@@ -50,7 +50,7 @@ function Auth() {
     const displayName = String(form.get('display_name') ?? '');
     try {
       if (mode === 'criar') {
-        const { data, error: created } = await supabase.auth.signUp({ email, password, options: { data: { display_name: displayName } } });
+        const { data, error: created } = await supabase.auth.signUp({ email, password, options: { data: { display_name: displayName, legal_accepted_at: new Date().toISOString(), adult_declared: true } } });
         if (created) throw created;
         if (!data.session) { setNotice('Conta criada. Confirme o e-mail que enviamos e entre com a mesma senha.'); setMode('entrar'); return; }
       } else {
@@ -89,10 +89,11 @@ function Auth() {
         {mode === 'criar' && <div className="form-field"><label htmlFor="display_name">Como devemos te chamar?</label><div className="relative"><UserRound size={15} className="absolute left-3 top-3.5 text-muted-foreground" /><input id="display_name" name="display_name" maxLength={60} autoComplete="name" placeholder="Seu nome ou apelido" className="pl-10" /></div></div>}
         <div className="form-field"><label htmlFor="email">E-mail</label><div className="relative"><Mail size={15} className="absolute left-3 top-3.5 text-muted-foreground" /><input id="email" name="email" type="email" required autoComplete="email" placeholder="voce@email.com" className="pl-10" /></div></div>
         <div className="form-field"><label htmlFor="password">Senha</label><div className="relative"><Lock size={15} className="absolute left-3 top-3.5 text-muted-foreground" /><input id="password" name="password" type="password" required minLength={6} autoComplete={mode === 'criar' ? 'new-password' : 'current-password'} placeholder="Mínimo de 6 caracteres" className="pl-10" /></div></div>
+        {mode === 'criar' && <label className="checkbox-label"><input type="checkbox" name="legal" required/><span>Declaro ter 18 anos ou mais, ser técnico ou proprietário dos aparelhos atendidos, e aceito os <Link to="/termos" target="_blank" className="underline">Termos de Uso</Link> e a <Link to="/privacidade" target="_blank" className="underline">Política de Privacidade</Link>.</span></label>}
         {error && <p role="alert" className="form-error">{error}</p>}
         {notice && <div className="info-note">{notice}</div>}
         <Button type="submit" size="lg" disabled={busy !== ''}>{busy === 'email' ? 'Aguarde…' : mode === 'criar' ? 'Criar minha conta' : 'Entrar na conta'}<ArrowRight /></Button>
-        <p className="auth-legal">Ao continuar você confirma que os aparelhos atendidos são próprios ou têm autorização do proprietário.</p>
+        <p className="auth-legal">Ao continuar você concorda com os Termos de Uso e confirma que os aparelhos atendidos são próprios ou têm autorização do proprietário.</p>
       </form>
     </div>
   </div>;
