@@ -403,3 +403,14 @@
 .remote-check legend { font-size: .8rem; font-weight: 600; padding: 0 .3rem; }
 .imei-ok { font-size: .75rem; color: #059669; font-weight: 600; }
 .imei-bad { font-size: .75rem; color: #dc2626; font-weight: 600; }
+.search-bar-box { position:relative; }
+.search-clear { display:grid; place-items:center; width:28px; height:28px; border-radius:999px; color:var(--muted-foreground); flex-shrink:0; }
+.search-clear:hover { background:var(--muted); }
+.live-results { position:absolute; left:0; right:0; top:calc(100% + 6px); z-index:40; background:var(--background); border:1px solid var(--border); border-radius:12px; box-shadow:0 12px 32px rgb(0 0 0 / .14); padding:6px; max-height:60vh; overflow-y:auto; }
+.live-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:12px; align-items:center; width:100%; text-align:left; padding:10px; border-radius:8px; }
+.live-row:hover, .live-row:focus-visible { background:var(--muted); }
+.live-title { display:block; font-size:14px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.live-meta { display:block; font-size:12px; color:var(--muted-foreground); }
+.live-row strong { white-space:nowrap; font-size:14px; color:var(--primary); }
+.live-all { width:100%; padding:10px; font-size:13px; font-weight:600; color:var(--primary); border-top:1px solid var(--border); margin-top:4px; }
+.live-empty { padding:12px; font-size:13px; color:var(--muted-foreground); }

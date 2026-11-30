@@ -48,6 +48,7 @@ function StoreHome() {
   const [view, setView] = useState<'grid' | 'list'>('grid');
   const [limit, setLimit] = useState(48);
   const [chipQ, setChipQ] = useState('');
+  const [focused, setFocused] = useState(false);
   const [lastQ, setLastQ] = useState(search.q);
   if (search.q !== lastQ) { setLastQ(search.q); setQuery(search.q ?? ''); }
 
@@ -68,6 +69,7 @@ function StoreHome() {
   const setFilter = (next: StoreSearch) => void navigate({ search: next });
   const hasFilters = !!(category || brand || query || tipo || regiao || marca || problema);
   const term = glossaryFor(query);
+  const liveOpen = query.trim().length >= 2;
   const assistantOpen = search.modo === 'facil';
   const brandCounts = assistantBrands.map(b => [b, services.filter(s => matchesBrand(s, b)).length] as const).filter(([, n]) => n > 0);
   const problemCounts = problems.map(p => ({ ...p, n: services.filter(s => (!marca || matchesBrand(s, marca)) && problemOf(s) === p.key).length })).filter(p => p.n > 0);
@@ -80,12 +82,22 @@ function StoreHome() {
       <div className="store-breadcrumb"><Link to="/">Início</Link><ChevronRight size={12} /><span>Loja</span>{category && <><ChevronRight size={12} /><span>{category}</span></>}{brand && <><ChevronRight size={12} /><span>{brand}</span></>}</div>
       <h1 className="store-title">Bancada de serviços GSM</h1>
       <form className="search-bar-box" role="search" onSubmit={e => { e.preventDefault(); const { q: _q, service: _s, ...rest } = noModo; setFilter({ ...rest, ...(query.trim() ? { q: query.trim() } : {}) }); }}>
-        <Search /><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Ferramenta, serviço, marca ou sigla (UnlockTool, FRP, MDM, KG, FMI)" aria-label="Buscar serviços" />
+        <Search /><input value={query} onChange={e => setQuery(e.target.value)} onFocus={() => setFocused(true)} onBlur={() => setTimeout(() => setFocused(false), 150)} onKeyDown={e => { if (e.key === 'Escape') setFocused(false); }} placeholder="Ferramenta, serviço, marca ou sigla (UnlockTool, FRP, MDM, KG, FMI)" aria-label="Buscar serviços" autoComplete="off" />
+        {query && <button type="button" className="search-clear" aria-label="Limpar busca" onClick={() => { setQuery(''); const { q: _q, ...rest } = noModo; setFilter(rest); }}><X size={16} /></button>}
         <Button type="submit" size="sm">Buscar</Button>
+        {focused && liveOpen && <div className="live-results" role="listbox" aria-label="Sugestões de serviços">
+          {list.length === 0 ? <p className="live-empty">Nenhum serviço encontrado para “{query.trim()}”.</p> : <>
+            {list.slice(0, 8).map(s => <button type="button" role="option" aria-selected={false} key={s.id} className="live-row" onMouseDown={e => e.preventDefault()} onClick={() => { setFocused(false); setFilter({ ...noModo, q: query.trim(), service: s.id }); }}>
+              <span className="min-w-0"><span className="live-title">{s.title}</span><span className="live-meta">{s.category}{s.delivery_time ? ` · ${s.delivery_time}` : ''}</span></span>
+              <strong>{money(s.price_cents)}</strong>
+            </button>)}
+            {list.length > 8 && <button type="submit" className="live-all" onMouseDown={e => e.preventDefault()}>Ver todos os {list.length} resultados</button>}
+          </>}
+        </div>}
       </form>
       {term && <div className="glossary-card" aria-label="O que significa"><BookOpen size={16} /><div><strong>{term.term} — {term.pt}</strong><p>{term.what}</p>{term.not_ && <small>Não confundir com: {term.not_}</small>}</div></div>}
 
-      <div className="beginner-banner">
+      {!liveOpen && <><div className="beginner-banner">
         <Lightbulb size={18} />
         <div><strong>Não é técnico?</strong><span>Precisa só remover a Conta Google ou consultar um IMEI? Use o assistente guiado.</span></div>
         <Button size="sm" variant="outline" onClick={() => setFilter({ ...noModo, modo: 'facil' })}>Abrir assistente rápido</Button>
@@ -94,7 +106,7 @@ function StoreHome() {
       <p className="level-label">1. Escolha o tipo de serviço</p>
       <div className="bench-blocks" aria-label="Tipos de serviço">
         {blocks.map(b => { const Icon = groupIcons[b.name] ?? Smartphone; const active = category === b.name; return <button type="button" key={b.name} className="bench-block" data-active={active} aria-pressed={active} onClick={() => { setChipQ(''); setFilter(active ? {} : { category: b.name }); }}><Icon size={20} /><span>{b.name}</span><small>{b.n} serviços</small></button>; })}
-      </div>
+      </div></>}
 
       {category && chips.length > 1 && <div className="sub-level">
         <div className="sub-level-head"><p className="level-label">2. {category === 'Serviços IMEI' || category === CONSULTAS ? 'Marca' : 'Ferramenta'} <span>em {category}</span></p>{chips.length > 12 && <input aria-label="Filtrar ferramentas ou marcas" value={chipQ} onChange={e => setChipQ(e.target.value)} placeholder="Filtrar…" className="text-xs w-40 py-1.5" />}</div>
