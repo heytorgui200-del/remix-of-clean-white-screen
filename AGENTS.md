@@ -53,4 +53,6 @@ use the editor.
 - Suppliers are identified by services.provider/orders.provider ('gsm_global', 'provider_2'); drivers share one interface and are chosen only through providers.server.ts driverFor, and admin_sync_services hides/updates only rows of the provider being synced so one supplier's sync never touches the other's catalog.
 - Provider 2 (DHRU Fusion at PROVIDER2_API_URL/api/index.php) ids are stored with a "p2:" prefix and its order fields come from the API's CUSTOM/Requires.Custom metadata; GSM Global ids stay unprefixed because the catalog guide map and existing orders key on them.
 - Service images: services.image_url wins over the automatic brand logo from service-image.ts; admin uploads go to the private service-images bucket (admin-only policy) and store a 10-year signed URL, because public buckets are blocked in this workspace.
+- Rentals never ask a contact (inferFields returns [] unless it is an own-account recharge) and serviceFields drops stored contact fields, since API access is delivered on the order page.
+- Admin services table becomes cards on mobile purely via CSS (.admin-services) to avoid SSR mismatch.
 - serviceFields: API-provided fields win; otherwise rentals ask nothing (access is delivered on the order page), credits ask the tool account, the rest ask IMEI/serial.

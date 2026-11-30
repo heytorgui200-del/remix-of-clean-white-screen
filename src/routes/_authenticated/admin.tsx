@@ -201,7 +201,6 @@ const fieldPresets: Record<string, Field> = {
   serie: { key: 'IMEI', label: 'IMEI ou número de série', required: true },
   ecid: { key: 'IMEI', label: 'ECID do aparelho', required: true },
   conta: { key: 'IMEI', label: 'Usuário ou e-mail da sua conta na ferramenta', required: true },
-  contato: { key: 'IMEI', label: 'Seu e-mail ou WhatsApp para receber o acesso', required: true },
 };
 type ServicePatch = { image_url?: string | null; title?: string; description?: string; category_id?: string; active?: boolean; featured?: boolean; margin_pct?: number | null; manual_price_cents?: number | null; required_fields?: Field[]; is_new?: boolean; service_type?: string; region?: string; subcategory?: string };
 
@@ -288,13 +287,13 @@ function ServicesPanel({ services, settings, categories, runs }: { services: Ser
     <div className="flex gap-2 flex-wrap items-center mt-3" role="tablist" aria-label="Fornecedor">
       {([['', 'Todos os serviços'], ['gsm_global', 'GSM Global'], ['provider_2', 'Nova API']] as const).map(([k, label]) => <Button key={k} size="sm" role="tab" aria-selected={prov === k} variant={prov === k ? 'default' : 'outline'} onClick={() => setProv(k)}>{label} ({k ? services.filter(s => s.provider === k).length : services.length})</Button>)}
     </div>
-    <div className="flex gap-2 flex-wrap items-center my-3">
+    <div className="admin-filters flex gap-2 flex-wrap items-center my-3">
       <input value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar serviço…" className="text-xs max-w-xs" />
       <select aria-label="Filtrar por categoria" value={cat} onChange={e => setCat(e.target.value)} className="text-xs w-auto"><option value="">Todas as categorias</option>{categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
       <select aria-label="Filtrar por status" value={status} onChange={e => setStatus(e.target.value as typeof status)} className="text-xs w-auto"><option value="todos">Todos</option><option value="ativos">Ativos</option><option value="inativos">Inativos</option><option value="novos">Novos</option><option value="sem-traducao">Sem tradução</option></select>
       <span className="text-xs text-muted-foreground">{list.length} resultados</span>{list.length > 0 && <Button size="sm" variant="ghost" onClick={() => setSelected(new Set(list.map(s => s.id)))}>Selecionar os {list.length}</Button>}
     </div>
-    {ids.length > 0 && <div className="flex gap-2 flex-wrap items-center info-note mb-3 text-xs">
+    {ids.length > 0 && <div className="admin-bulk flex gap-2 flex-wrap items-center info-note mb-3 text-xs">
       <strong>{ids.length} selecionados</strong>
       <Button size="sm" disabled={busy} onClick={() => void run(() => update(ids, { active: true }), 'Ativados.')}>Ativar</Button>
       <Button size="sm" variant="outline" disabled={busy} onClick={() => void run(() => update(ids, { active: false }), 'Desativados.')}>Desativar</Button>
@@ -307,7 +306,7 @@ function ServicesPanel({ services, settings, categories, runs }: { services: Ser
       <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>Limpar</Button>
     </div>}
     {message && <p className="info-note mb-3 text-xs">{message}</p>}
-    <div className="overflow-x-auto"><table className="admin-table w-full text-xs">
+    <div className="overflow-x-auto"><table className="admin-table admin-services w-full text-xs">
       <thead><tr><th><input type="checkbox" aria-label="Selecionar todos os exibidos" checked={shown.length > 0 && shown.every(s => selected.has(s.id))} onChange={e => setSelected(e.target.checked ? new Set([...selected, ...shown.map(s => s.id)]) : new Set())} /></th><th className="text-left">Título</th><th className="text-left">Categoria / subcategoria</th><th>Tipo</th><th>Região</th><th>Margem %</th><th>Custo</th><th>Preço</th><th>Ativo</th><th></th></tr></thead>
       <tbody>{shown.map(s => <tr key={s.id} data-inactive={!s.active}>
         <td><input type="checkbox" aria-label={`Selecionar ${s.title}`} checked={selected.has(s.id)} onChange={() => toggle(s.id)} /></td>

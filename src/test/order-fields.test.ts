@@ -3,8 +3,7 @@ import { inferFields } from '@/lib/gsm-mapping';
 
 describe('campos pedidos na compra', () => {
   it('aluguel de ferramenta não pede IMEI', () => {
-    const f = inferFields('UnlockTool Access Rent For 6 Hours', 'UnlockTool Rent', 'IMEI');
-    expect(f).toHaveLength(1); expect(f[0]?.label).not.toMatch(/IMEI/); expect(f[0]?.pattern).toBeUndefined();
+    expect(inferFields('UnlockTool Access Rent For 6 Hours', 'UnlockTool Rent', 'IMEI')).toEqual([]);
   });
   it('créditos pedem a conta da ferramenta', () => {
     expect(inferFields('Alien Tool 3 Months Activation', '', 'IMEI')[0]?.label).toMatch(/conta na ferramenta/);
@@ -28,4 +27,15 @@ describe('filtro inteligente', () => {
   const list = [{ price_cents: 9000 }, { price_cents: 1000 }, { price_cents: 4000 }];
   it('até R$ 50 corta os mais caros', () => { expect(smartFilter(list, { maxCents: 5000 }).map(s => s.price_cents)).toEqual([1000, 4000]); });
   it('mais caros primeiro', () => { expect(smartFilter(list, { ordem: 'caro' })[0]?.price_cents).toBe(9000); });
+});
+describe('aluguel entregue pela API', () => {
+  it('aluguel não pede contato nem WhatsApp', () => {
+    expect(inferFields('Unlock Tool 6 Hours Rent with login - Option 2', 'UnlockTool Rent', 'IMEI')).toEqual([]);
+  });
+  it('recarga da própria conta pede só a conta', () => {
+    expect(inferFields('TSM Tool Rent 24 Hours to your account', '', 'IMEI')[0]?.label).toMatch(/conta na ferramenta/);
+  });
+  it('contato salvo no banco é descartado no aluguel', () => {
+    expect(serviceFields({ required_fields: [{ key: 'IMEI', label: 'Seu WhatsApp', required: true }], category: 'Aluguel de ferramentas' })).toEqual([]);
+  });
 });

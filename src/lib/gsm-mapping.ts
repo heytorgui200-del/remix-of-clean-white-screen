@@ -90,17 +90,16 @@ export function detectRegion(title: string, group = '') {
 
 /**
  * O fornecedor não informa quais dados cada serviço pede, então deduzimos pelo nome:
- * aluguel entrega login (só contato), créditos/ativação pedem a conta da ferramenta,
+ * aluguel não pede nada (o acesso volta na tela do pedido), créditos/ativação pedem a conta da ferramenta,
  * e só serviços de aparelho pedem IMEI / série / ECID. Tudo vai no parâmetro IMEI do placeimeiorder.
  */
 export function inferFields(title: string, group = '', type = 'IMEI'): ProviderField[] {
   const t = `${title} ${group}`.toLowerCase();
   const main = mainCategorySlug(title, group, type);
-  if (main === 'aluguel-ferramentas') {
-    if (/\b(login|envio|send|delivery|direct source)\b/.test(t) || !/\b(your|seu|sua) (account|user|email)\b/.test(t))
-      return [{ key: 'IMEI', label: 'Seu e-mail ou WhatsApp para receber o acesso', required: true }];
-    return [{ key: 'IMEI', label: 'Usuário ou e-mail da sua conta na ferramenta', required: true }];
-  }
+  // Aluguel via API: o acesso volta direto na tela do pedido; só a recarga da própria conta pede o usuário.
+  if (main === 'aluguel-ferramentas')
+    return /\b(your|seu|sua) (own )?(account|user|email|conta|usu[aá]rio)\b|\b(recharge|recarga|renew|top ?up)\b/.test(t)
+      ? [{ key: 'IMEI', label: 'Usuário ou e-mail da sua conta na ferramenta', required: true }] : [];
   if (main === 'creditos-ferramentas') return [{ key: 'IMEI', label: 'Usuário ou e-mail da sua conta na ferramenta', required: true }];
   if (/\becid\b/.test(t)) return [{ key: 'IMEI', label: 'ECID do aparelho', required: true }];
   if (/\b(serial|sn|s\/n)\b/.test(t)) return [{ key: 'IMEI', label: 'IMEI ou número de série', required: true }];

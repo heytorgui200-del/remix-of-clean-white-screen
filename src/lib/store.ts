@@ -40,7 +40,7 @@ export function serviceFields(service: Pick<Service, 'required_fields'> & { cate
   const list = Array.isArray(service.required_fields) ? (service.required_fields as unknown as import('./gsm-mapping').ProviderField[]) : [];
   const rental = service.category === 'Aluguel de ferramentas';
   // No aluguel o acesso aparece na tela do pedido: o pedido de contato inferido não é necessário.
-  const real = rental ? list.filter(f => !/receber o acesso/i.test(f.label)) : list;
+  const real = rental ? list.filter(f => !/receber o acesso|whatsapp|e-mail ou|contato/i.test(f.label)) : list;
   if (real.length || rental) return real;
   if (service.category === 'Créditos de ferramentas') return [{ key: 'IMEI', label: 'Usuário ou e-mail da sua conta na ferramenta', required: true }];
   return [{ key: 'IMEI', label: 'IMEI ou número de série', required: true }];
