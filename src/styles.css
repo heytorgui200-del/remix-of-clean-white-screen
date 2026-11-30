@@ -390,3 +390,16 @@
 .sub-level { margin:0 0 16px; padding:12px 14px; border-left:3px solid var(--primary); background:var(--card); border-radius:0 12px 12px 0; }
 .sub-level-head { display:flex; align-items:center; justify-content:space-between; gap:10px; }
 @media(max-width:767px) { .bench-blocks { grid-template-columns:1fr 1fr; gap:8px; } .bench-block { padding:12px; font-size:13px; } .beginner-banner { grid-template-columns:auto minmax(0,1fr); } .beginner-banner button { grid-column:1 / -1; } }
+
+/* Checkout stations */
+.station { display: grid; grid-template-columns: auto minmax(0,1fr); gap: .75rem; padding: .85rem 1rem; border-radius: .75rem; border: 1px solid var(--border); margin-bottom: .75rem; }
+.station strong { display: block; font-size: .9rem; }
+.station p { margin: .15rem 0 0; font-size: .75rem; color: var(--muted-foreground); }
+.station-aluguel { background: color-mix(in oklab, var(--primary) 10%, transparent); border-color: color-mix(in oklab, var(--primary) 40%, transparent); }
+.station-remoto { background: color-mix(in oklab, #3b82f6 10%, transparent); }
+.station-imei { background: color-mix(in oklab, #10b981 10%, transparent); }
+.station-link { display: inline-flex; align-items: center; gap: .3rem; margin-top: .4rem; font-size: .75rem; font-weight: 600; color: var(--primary); text-decoration: underline; }
+.remote-check { border: 1px dashed var(--border); border-radius: .75rem; padding: .6rem .85rem; display: grid; gap: .4rem; }
+.remote-check legend { font-size: .8rem; font-weight: 600; padding: 0 .3rem; }
+.imei-ok { font-size: .75rem; color: #059669; font-weight: 600; }
+.imei-bad { font-size: .75rem; color: #dc2626; font-weight: 600; }
