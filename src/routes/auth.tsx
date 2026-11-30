@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { createFileRoute, useNavigate, Link } from '@tanstack/react-router';
-import { Mail, Lock, UserRound, ArrowRight, ArrowLeft, ShieldCheck, Chrome, Zap } from 'lucide-react';
+import { Mail, Lock, UserRound, ArrowRight, ArrowLeft, Chrome } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
 import { lovable } from '@/integrations/lovable';
@@ -10,7 +10,7 @@ import { pageHead } from '@/lib/store';
 import { safeReturnPath } from '@/lib/navigation';
 
 type AuthSearch = { redirect?: string; service?: string };
-type Busy = '' | 'email' | 'google' | 'lovable';
+type Busy = '' | 'email' | 'google';
 
 // Voltar para onde o cliente estava: /auth?redirect=... vem do bloqueio de área privada,
 // /auth?service=... vem do botão "Entrar para continuar" dentro do pedido.
@@ -62,7 +62,7 @@ function Auth() {
     finally { setBusy(''); }
   }
 
-  async function oauth(provider: 'google' | 'lovable') {
+  async function oauth(provider: 'google') {
     setError(''); setNotice(''); setBusy(provider);
     try {
       const destination = search.service ? `/?service=${encodeURIComponent(search.service)}` : safeReturnPath(search.redirect);
@@ -73,30 +73,16 @@ function Auth() {
     } catch (e) { setError(e instanceof Error ? e.message : 'Não foi possível entrar com esse provedor.'); setBusy(''); }
   }
 
-  return <div className="site-container auth-layout">
-    <div className="auth-intro">
-      <Button variant="link" className="back-link" asChild><Link to="/"><ArrowLeft />Voltar à loja</Link></Button>
+  return <div className="auth-min">
+    <Button variant="link" className="back-link" asChild><Link to="/"><ArrowLeft />Voltar à loja</Link></Button>
+    <div className="auth-card">
       <Brand />
-      <h1>Sua conta, <span className="text-primary">seus pedidos</span>.</h1>
-      <p>Entre para comprar com saldo e acompanhar seus pedidos e resultados.</p>
-      <div className="hero-benefits mt-7">
-        <span><ShieldCheck />Dados só seus</span>
-        <span><Zap />Pedido gerado na hora</span>
-        <span><Lock />Comprovante em área privada</span>
+      <h1>{mode === 'criar' ? 'Crie sua conta' : 'Bem-vindo de volta'}</h1>
+      <div className="auth-switch" role="tablist">
+        <button type="button" role="tab" aria-selected={mode === 'entrar'} onClick={() => { setMode('entrar'); setError(''); setNotice(''); }}>Entrar</button>
+        <button type="button" role="tab" aria-selected={mode === 'criar'} onClick={() => { setMode('criar'); setError(''); setNotice(''); }}>Criar conta</button>
       </div>
-    </div>
-
-    <div className="auth-form">
-      <div className="category-tabs mb-6">
-        <Button variant="tab" size="sm" data-active={mode === 'entrar'} onClick={() => { setMode('entrar'); setError(''); setNotice(''); }}>Entrar</Button>
-        <Button variant="tab" size="sm" data-active={mode === 'criar'} onClick={() => { setMode('criar'); setError(''); setNotice(''); }}>Criar conta</Button>
-      </div>
-
-      <div className="social-buttons">
-        <Button variant="outline" size="lg" disabled={busy !== ''} onClick={() => void oauth('google')}><Chrome />{busy === 'google' ? 'Abrindo o Google…' : 'Continuar com Google'}</Button>
-        <Button variant="outline" size="lg" disabled={busy !== ''} onClick={() => void oauth('lovable')}><Zap />{busy === 'lovable' ? 'Abrindo o Lovable…' : 'Continuar com Lovable'}</Button>
-      </div>
-
+      <Button variant="outline" size="lg" className="w-full" disabled={busy !== ''} onClick={() => void oauth('google')}><Chrome />{busy === 'google' ? 'Abrindo o Google…' : 'Continuar com Google'}</Button>
       <div className="auth-divider">ou com seu e-mail</div>
 
       <form onSubmit={submit} className="form-stack">
@@ -106,7 +92,7 @@ function Auth() {
         {error && <p role="alert" className="form-error">{error}</p>}
         {notice && <div className="info-note">{notice}</div>}
         <Button type="submit" size="lg" disabled={busy !== ''}>{busy === 'email' ? 'Aguarde…' : mode === 'criar' ? 'Criar minha conta' : 'Entrar na conta'}<ArrowRight /></Button>
-        <p className="text-[10px] leading-relaxed text-muted-foreground text-center m-0">Ao continuar você confirma que os aparelhos atendidos são próprios ou têm autorização do proprietário.</p>
+        <p className="auth-legal">Ao continuar você confirma que os aparelhos atendidos são próprios ou têm autorização do proprietário.</p>
       </form>
     </div>
   </div>;
