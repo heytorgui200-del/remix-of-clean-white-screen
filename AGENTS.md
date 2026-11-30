@@ -29,7 +29,7 @@ use the editor.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
 ## Application architecture
-- Use the shared cheapestFirst helper after storefront filtering and before pagination so all catalog views follow the same price ordering.
+- Use the shared cheapestFirst helper (priority tier, then price) after storefront filtering and before pagination so all catalog views follow the same ordering.
 - Keep public catalog reads in a public server function and authenticated order/admin operations behind generated auth middleware; this prevents private data from leaking during SSR.
 - Treat missing catalog settings as a safe demo-mode default without writing during reads; empty remixes must render while genuine query errors remain visible in server logs.
 - Use the database order RPC to snapshot service price and delivery time atomically; client-supplied amounts are never trusted.

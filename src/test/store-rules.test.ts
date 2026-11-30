@@ -139,3 +139,18 @@ describe('taxonomia de 3 categorias', () => {
     expect(detectRegion('Canada Bell iPhone Unlock')).toBe('Canadá');
   });
 });
+
+import { cheapestFirst as order } from "@/lib/store";
+describe("store priority", () => {
+  it("rentals first, then FRP, MDM, PayJoy, IMEI; cheapest inside each group", () => {
+    const list = [
+      { id: "imei", category: "Serviços IMEI", title: "Consulta", price_cents: 100 },
+      { id: "payjoy", category: "Serviços IMEI", title: "PayJoy remove", price_cents: 200 },
+      { id: "mdm", category: "Serviços IMEI", title: "MDM Samsung", price_cents: 300 },
+      { id: "frp", category: "Serviços IMEI", title: "FRP Motorola", price_cents: 400 },
+      { id: "rent2", category: "Aluguel de ferramentas", title: "UnlockTool 6h", price_cents: 900 },
+      { id: "rent1", category: "Aluguel de ferramentas", title: "TSM 2h", price_cents: 500 },
+    ];
+    expect(order(list).map(s => s.id)).toEqual(["rent1", "rent2", "frp", "mdm", "payjoy", "imei"]);
+  });
+});

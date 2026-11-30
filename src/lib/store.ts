@@ -66,8 +66,19 @@ export function filterServices(services: Service[], category: string, query: str
     (`${s.title} ${s.original_title ?? ''} ${s.brand} ${s.gbrand ?? ''} ${s.category} ${s.subcategory} ${s.description}`.toLocaleLowerCase('pt-BR').includes(term) || (!!queryProblem && problemOf(s) === queryProblem)),
   );
 }
-export function cheapestFirst<T extends Pick<Service, 'price_cents'>>(services: T[]): T[] {
-  return [...services].sort((a, b) => a.price_cents - b.price_cents);
+/** Prioridade da loja: aluguel, FRP, MDM, PayJoy, demais IMEI, resto. */
+export function servicePriority(s: { category?: string; title?: string; original_title?: string | null }): number {
+  const t = `${s.title ?? ''} ${s.original_title ?? ''}`.toLowerCase();
+  if (s.category === 'Aluguel de ferramentas') return 0;
+  if (/\bfrp\b|google account|conta google/.test(t)) return 1;
+  if (/payjoy|pay joy/.test(t)) return 3;
+  if (/\bmdm\b/.test(t)) return 2;
+  if (s.category === 'Serviços IMEI') return 4;
+  return 5;
+}
+/** Ordena por prioridade e, dentro de cada grupo, do mais barato para o mais caro. */
+export function cheapestFirst<T extends Pick<Service, 'price_cents'> & { category?: string; title?: string; original_title?: string | null }>(services: T[]): T[] {
+  return [...services].sort((a, b) => servicePriority(a) - servicePriority(b) || a.price_cents - b.price_cents);
 }
 export function canSubmitReceipt(order: Pick<Order, 'status'>) { return order.status === 'aguardando_pagamento'; }
 export function canSubmitTopupReceipt(topup: Pick<WalletTopup, 'status'>) { return topup.status === 'aguardando_pagamento'; }
