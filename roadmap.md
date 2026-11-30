@@ -1,5 +1,7 @@
 # Loja GSM e FRP
 
+- [ ] Connect GSM Global Server freshly in the new workspace; previous workspace connections are not valid.
+
 - [x] Aplicar nome QuebrouFRP, perfis com nome e PIX demonstrativo sem cobrança real.
 - [x] Criar identidade escura azul e verde e páginas Início, Loja, Como Funciona e Suporte.
 - [x] Ativar armazenamento, acesso de clientes e administração protegida.
