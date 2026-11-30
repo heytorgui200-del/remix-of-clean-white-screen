@@ -6,7 +6,6 @@ import { Wallet, Copy, Check, UploadCloud, ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/components/store/auth-provider';
-import { StoreShell } from '@/components/store/shell';
 import { catalogQuery, myWalletQuery } from '@/lib/store.queries';
 import { requestTopup, submitTopupReceipt } from '@/lib/store.functions';
 import { canSubmitTopupReceipt, money, pageHead, topupSchema, topupStatusLabels, type WalletTopup } from '@/lib/store';
@@ -40,7 +39,7 @@ function WalletPage() {
     finally { setBusy(false); }
   }
 
-  return <StoreShell><section className="site-container page-section">
+  return <section className="site-container page-section">
     <Link to="/" className="store-breadcrumb"><ArrowLeft size={12} />Voltar à loja</Link>
     <h1 className="store-title">Carteira</h1>
     <div className="wallet-grid">
@@ -71,7 +70,7 @@ function WalletPage() {
         </div>
       </div>
     </div>
-  </section></StoreShell>;
+  </section>;
 }
 
 function PendingTopup({ topup, pixKey, recipient, onDone }: { topup: WalletTopup; pixKey: string; recipient: string; onDone: () => Promise<void> }) {

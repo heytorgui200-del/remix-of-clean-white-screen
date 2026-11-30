@@ -38,6 +38,10 @@ use the editor.
 - Keep every customer upload path prefixed with that customer's own id, since the linking RPC accepts a receipt only when its first path segment matches the caller; a different prefix makes the upload useless even when the bucket policy allows it.
 - Keep provider calls server-only and preserve demonstration mode and payment confirmation before dispatch; connecting a supplier must not enable paid orders.
 - Define visual tokens and reusable layout classes in the global stylesheet; controls use the shared Button component.
+- Mount StoreShell once in the root layout (except the standalone auth screen); leaf routes must not duplicate it so navigation survives every page transition.
+- Order screens refresh authenticated read queries while visible, and consult the supplier only through the explicit existing status action; this keeps delivery current without background supplier charges or fabricated progress.
+- Keep OAuth return intent in same-origin session storage and validate internal paths with safeReturnPath; this preserves a selected service without allowing redirects off-site.
+- Use CopyValue for delivery clipboard actions and render provider results as plain text; this centralizes error feedback and never invents credential fields from supplier output.
 
 - GSM Global Server Fusion calls live only in gsm-provider.server.ts through the linked connector gateway with direct form parameters and LIST response normalization; dispatch stays in store.dispatch.server.ts and mapping/pricing rules stay pure so credentials remain server-only and provider formats are testable.
 - Sync and price recalculation run as admin-checked DB functions; dispatch uses the privileged client only after the caller is verified and refunds wallet orders on provider failure.

@@ -2,25 +2,26 @@ import { useRef, useState, type FormEvent } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useSuspenseQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { RefreshCw, Copy, Check, UploadCloud, ShieldCheck, ArrowLeft, Clock3, FileCheck2, QrCode } from 'lucide-react';
+import { RefreshCw, Copy, Check, UploadCloud, ShieldCheck, ArrowLeft, Clock3, FileCheck2, Eye, EyeOff, Download, MessageCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/components/store/auth-provider';
-import { PageHeading } from '@/components/store/shared';
+import { CopyValue } from '@/components/store/copy-value';
+import { toolInstaller } from '@/lib/checkout-mode';
 import { catalogQuery, orderQuery } from '@/lib/store.queries';
 import { money, pageHead, statusLabels, canSubmitReceipt } from '@/lib/store';
 import { submitReceipt, refreshOrderStatus } from '@/lib/store.functions';
 
 export const Route = createFileRoute('/_authenticated/pedido/$id')({
-  head: () => pageHead('Meu pedido', 'Acompanhe o status, as instruções de pagamento via PIX e o envio do comprovante do seu pedido QuebrouFRP.'),
+  head: () => pageHead('Meu pedido e resultado', 'Acompanhe o atendimento e receba seu resultado ou acesso com segurança na QuebrouFRP.'),
   loader: ({ context, params }) => context.queryClient.ensureQueryData(orderQuery(params.id)),
   component: OrderDetail,
 });
 
 function OrderDetail() {
   const { id } = Route.useParams();
-  const { data: order } = useSuspenseQuery(orderQuery(id));
-  const { data: { settings } } = useSuspenseQuery(catalogQuery);
+  const { data: order, refetch, isFetching, error: readError } = useSuspenseQuery({ ...orderQuery(id), refetchInterval: 15_000 });
+  const { data: { settings, services } } = useSuspenseQuery(catalogQuery);
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -32,9 +33,13 @@ function OrderDetail() {
   const canSend = canSubmitReceipt(order) && Boolean(user);
   const refreshStatus = useServerFn(refreshOrderStatus);
   const [checking, setChecking] = useState(false);
+  const [revealed, setRevealed] = useState(false);
+  const orderService = services.find(s => s.id === order.service_id);
+  const isRental = orderService ? orderService.category === 'Aluguel de ferramentas' : /\brent\b|rental|aluguel|alquiler/i.test(order.service_title);
+  const installer = isRental ? toolInstaller(order.service_title) : null;
   async function checkStatus() {
     setChecking(true); setError('');
-    try { await refreshStatus({ data: { id: order.id } }); await queryClient.invalidateQueries({ queryKey: ['order', order.id] }); }
+    try { if (order.provider_order_id && order.status === 'em_andamento') await refreshStatus({ data: { id: order.id } }); await refetch(); await queryClient.invalidateQueries({ queryKey: ['my-orders'] }); }
     catch (e) { setError(e instanceof Error ? e.message : 'Não foi possível consultar.'); }
     finally { setChecking(false); }
   }
@@ -70,13 +75,18 @@ function OrderDetail() {
   }
 
   return <>
-    <PageHeading title={`Pedido ${order.code}`} description="Confira as instruções de pagamento, envie o comprovante e acompanhe o andamento do atendimento." eyebrow="Meu pedido" />
-    <section className="site-container page-section payment-layout">
+    <section className="site-container page-section order-page">
+      <Button variant="link" asChild className="back-link"><Link to="/minha-conta"><ArrowLeft />Voltar aos pedidos</Link></Button>
+      <div className="page-title-row"><div><p className="eyebrow">{order.code}{order.is_demo ? ' · Demonstração' : ''}</p><h1 className="store-title">Seu pedido</h1></div><Button variant="outline" size="sm" disabled={checking || isFetching} onClick={() => void checkStatus()}><RefreshCw className={checking || isFetching ? 'animate-spin' : ''} />{checking ? 'Atualizando…' : 'Atualizar'}</Button></div>
+      <div className="order-hero"><h2>{order.service_title}</h2><div><span className={`order-status ${order.status}`}>{statusLabels[order.status] ?? order.status}</span><strong>{money(order.price_cents)}</strong><span><Clock3 size={15} />{order.delivery_time}</span></div></div>
+      {(error || readError) && <p role="alert" className="form-error">{error || 'Não foi possível atualizar. Tente novamente.'}</p>}
+      {order.provider_result && order.status === 'concluido' ? <section className="order-delivery"><div className="page-title-row"><h2>{isRental ? 'Seu acesso à ferramenta' : 'Resultado do serviço'}</h2><FileCheck2 className="text-green" /></div>{isRental && <Button variant="outline" size="sm" onClick={() => setRevealed(v => !v)}>{revealed ? <EyeOff /> : <Eye />}{revealed ? 'Ocultar acesso' : 'Revelar acesso'}</Button>}{!isRental || revealed ? <pre className="delivery-text">{order.provider_result}</pre> : <p className="text-muted-foreground">Acesso disponível. Revele para visualizar seus dados.</p>}<CopyValue value={order.provider_result} label={isRental ? 'Copiar acesso' : 'Copiar resultado'} />{installer && <Button variant="link" asChild><a href={installer.url} target="_blank" rel="noopener noreferrer"><Download />Baixar {installer.name}</a></Button>}</section> : null}
+      {order.admin_note && <div className="info-note mt-4"><strong>Mensagem da equipe:</strong> {order.admin_note}</div>}
+      <div className="payment-layout">
       <div>
         {order.payment_method === 'carteira' ? <div className="payment-section">
           <h2>Pago com saldo da carteira</h2>
-          <p>{order.refunded ? 'Este pedido foi cancelado e o valor voltou para sua carteira.' : order.provider_order_id ? 'Seu pedido já foi enviado e está sendo processado. Atualize para ver o resultado.' : 'Pagamento confirmado. O pedido está sendo processado.'}</p>
-          {order.provider_order_id && order.status === 'em_andamento' && <Button variant="outline" size="sm" disabled={checking} onClick={() => void checkStatus()}><RefreshCw className={checking ? 'animate-spin' : ''} />{checking ? 'Consultando…' : 'Atualizar status'}</Button>}
+          <p>{order.refunded ? 'O valor voltou para sua carteira.' : order.status === 'cancelado' ? 'Pedido cancelado. Consulte a mensagem da equipe.' : order.status === 'concluido' ? 'Atendimento concluído.' : order.provider_order_id ? 'Enviado para processamento. O resultado aparecerá aqui.' : 'Pagamento confirmado. Aguardando processamento.'}</p>
         </div> : <>
         <div className="payment-section">
           <h2>1 · Pague com PIX</h2>
@@ -100,12 +110,8 @@ function OrderDetail() {
         </div>
 
         </>}
-        {order.provider_result && order.status === 'concluido' && <div className="payment-section"><h2>Seu resultado / dados de acesso</h2><p>Entregue aqui no site. Copie e guarde.</p><div className="copy-field"><code className="break-all">{order.provider_result}</code></div></div>}
-
         <div className="payment-section">
-          <h2>3 · Acompanhe</h2>
-          <p>Guarde o código <strong className="text-foreground">{order.code}</strong>. Ele identifica seu atendimento no suporte.</p>
-          <Button variant="outline" size="sm" asChild className="mt-2"><Link to="/suporte">Falar com o suporte</Link></Button>
+          <Button variant="outline" size="sm" asChild><Link to="/suporte"><MessageCircle />Preciso de ajuda</Link></Button>
         </div>
       </div>
 
@@ -122,9 +128,9 @@ function OrderDetail() {
           <div><dt>Observações</dt><dd>{order.notes || '—'}</dd></div>
           <div><dt>Valor</dt><dd>{money(order.price_cents)}</dd></div>
         </dl>
-        {order.admin_note && <div className="info-note flex items-start gap-3"><QrCode size={18} className="mt-0.5 shrink-0" /><span><strong>Mensagem da equipe:</strong> {order.admin_note}</span></div>}
-        <Button variant="ghost" size="sm" asChild className="mt-5"><Link to="/minha-conta"><ArrowLeft />Voltar aos pedidos</Link></Button>
+        <CopyValue value={order.code} label="Copiar código do pedido" />
       </aside>
+      </div>
     </section>
   </>;
 }

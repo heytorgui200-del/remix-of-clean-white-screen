@@ -3,7 +3,6 @@ import { createFileRoute, Link } from '@tanstack/react-router';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { ShoppingCart, Search, LayoutGrid, Lightbulb, BookOpen, List, X, ChevronRight, Smartphone, UnlockKeyhole, Clock3, KeyRound, SearchCheck, BadgeCheck, PackageSearch } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { StoreShell } from '@/components/store/shell';
 import { catalogQuery } from '@/lib/store.queries';
 import { serviceTypes, regions } from '@/lib/gsm-mapping';
 import { cheapestFirst, filterServices, money, pageHead, serviceMonogram, type Service } from '@/lib/store';
@@ -22,7 +21,7 @@ export const Route = createFileRoute('/')({
     for (const key of ['category', 'service', 'q', 'brand', 'tipo', 'regiao', 'modo', 'marca', 'problema'] as const) { const v = input[key]; if (typeof v === 'string' && v) out[key] = v; }
     return out;
   },
-  head: () => pageHead('Remoção FRP, desbloqueio MDM e serviços GSM', 'Milhares de serviços GSM: remoção FRP, desbloqueio MDM e Mi Account, aluguel de ferramentas, licenças e consultas IMEI. Pague com PIX ou saldo e receba rápido.'),
+  head: () => pageHead('Remoção FRP, desbloqueio MDM e serviços GSM', 'Aluguel de ferramentas, serviços FRP e MDM e consultas IMEI. Recarregue via PIX, compre com saldo e acompanhe a entrega na QuebrouFRP.'),
   loader: ({ context }) => context.queryClient.ensureQueryData(catalogQuery),
   component: StoreHome,
 });
@@ -45,7 +44,7 @@ function StoreHome() {
   const marca = search.marca ?? '';
   const problema = search.problema ?? '';
   const [query, setQuery] = useState(search.q ?? '');
-  const [view, setView] = useState<'grid' | 'list'>('grid');
+  const [view, setView] = useState<'grid' | 'list'>('list');
   const [limit, setLimit] = useState(48);
   const [chipQ, setChipQ] = useState('');
   const [focused, setFocused] = useState(false);
@@ -66,7 +65,7 @@ function StoreHome() {
     .filter(s => (!brand || (s.subcategory || s.brand) === brand) && (category !== 'Serviços IMEI' || ((!tipo || s.service_type === tipo) && (!regiao || s.region === regiao)))));
   const shown = list.slice(0, limit);
   const selected = services.find(s => s.id === search.service);
-  const setFilter = (next: StoreSearch) => void navigate({ search: next });
+  const setFilter = (next: StoreSearch) => { setLimit(48); void navigate({ search: next, resetScroll: false }); };
   const hasFilters = !!(category || brand || query || tipo || regiao || marca || problema);
   const term = glossaryFor(query);
   const liveOpen = query.trim().length >= 2;
@@ -77,36 +76,30 @@ function StoreHome() {
   const keep = { ...(tipo ? { tipo } : {}), ...(regiao ? { regiao } : {}) };
   const { modo: _m, ...noModo } = search;
 
-  return <StoreShell>
+  return <>
     <section className="site-container store-top">
       <div className="store-breadcrumb"><Link to="/">Início</Link><ChevronRight size={12} /><span>Loja</span>{category && <><ChevronRight size={12} /><span>{category}</span></>}{brand && <><ChevronRight size={12} /><span>{brand}</span></>}</div>
       <h1 className="store-title">Bancada de serviços GSM</h1>
       <form className="search-bar-box" role="search" onSubmit={e => { e.preventDefault(); const { q: _q, service: _s, ...rest } = noModo; setFilter({ ...rest, ...(query.trim() ? { q: query.trim() } : {}) }); }}>
-        <Search /><input value={query} onChange={e => setQuery(e.target.value)} onFocus={() => setFocused(true)} onBlur={() => setTimeout(() => setFocused(false), 150)} onKeyDown={e => { if (e.key === 'Escape') setFocused(false); }} placeholder="Ferramenta, serviço, marca ou sigla (UnlockTool, FRP, MDM, KG, FMI)" aria-label="Buscar serviços" autoComplete="off" />
-        {query && <button type="button" className="search-clear" aria-label="Limpar busca" onClick={() => { setQuery(''); const { q: _q, ...rest } = noModo; setFilter(rest); }}><X size={16} /></button>}
-        <Button type="submit" size="sm">Buscar</Button>
+        <Search /><input value={query} onChange={e => { setQuery(e.target.value); setLimit(48); }} onFocus={() => setFocused(true)} onBlur={() => setTimeout(() => setFocused(false), 150)} onKeyDown={e => { if (e.key === 'Escape') setFocused(false); }} placeholder="Buscar UnlockTool, FRP, MDM…" aria-label="Buscar serviços" autoComplete="off" />
+        {query && <Button variant="ghost" size="icon" type="button" className="search-clear" aria-label="Limpar busca" onClick={() => { setQuery(''); const { q: _q, ...rest } = noModo; setFilter(rest); }}><X size={16} /></Button>}
+        <Button type="submit" size="icon" aria-label="Pesquisar" title="Pesquisar"><Search /></Button>
         {focused && liveOpen && <div className="live-results" role="listbox" aria-label="Sugestões de serviços">
           {list.length === 0 ? <p className="live-empty">Nenhum serviço encontrado para “{query.trim()}”.</p> : <>
             {list.slice(0, 8).map(s => <button type="button" role="option" aria-selected={false} key={s.id} className="live-row" onMouseDown={e => e.preventDefault()} onClick={() => { setFocused(false); setFilter({ ...noModo, q: query.trim(), service: s.id }); }}>
               <span className="min-w-0"><span className="live-title">{s.title}</span><span className="live-meta">{s.category}{s.delivery_time ? ` · ${s.delivery_time}` : ''}</span></span>
               <strong>{money(s.price_cents)}</strong>
             </button>)}
-            {list.length > 8 && <button type="submit" className="live-all" onMouseDown={e => e.preventDefault()}>Ver todos os {list.length} resultados</button>}
+            {list.length > 8 && <Button variant="ghost" type="submit" className="live-all" onMouseDown={e => e.preventDefault()} onClick={() => setFocused(false)}>Ver todos os {list.length} resultados</Button>}
           </>}
         </div>}
       </form>
       {term && <div className="glossary-card" aria-label="O que significa"><BookOpen size={16} /><div><strong>{term.term} — {term.pt}</strong><p>{term.what}</p>{term.not_ && <small>Não confundir com: {term.not_}</small>}</div></div>}
 
-      {!liveOpen && <><div className="beginner-banner">
-        <Lightbulb size={18} />
-        <div><strong>Não é técnico?</strong><span>Precisa só remover a Conta Google ou consultar um IMEI? Use o assistente guiado.</span></div>
-        <Button size="sm" variant="outline" onClick={() => setFilter({ ...noModo, modo: 'facil' })}>Abrir assistente rápido</Button>
-      </div>
-
-      <p className="level-label">1. Escolha o tipo de serviço</p>
+      {!liveOpen && <>
       <div className="bench-blocks" aria-label="Tipos de serviço">
-        {blocks.map(b => { const Icon = groupIcons[b.name] ?? Smartphone; const active = category === b.name; return <button type="button" key={b.name} className="bench-block" data-active={active} aria-pressed={active} onClick={() => { setChipQ(''); setFilter(active ? {} : { category: b.name }); }}><Icon size={20} /><span>{b.name}</span><small>{b.n} serviços</small></button>; })}
-      </div></>}
+        {blocks.map(b => { const Icon = groupIcons[b.name] ?? Smartphone; const active = category === b.name; return <Button variant="ghost" type="button" key={b.name} className="bench-block" data-active={active} aria-pressed={active} onClick={() => { setChipQ(''); setFilter(active ? {} : { category: b.name }); }}><Icon size={18} /><span>{b.name === 'Aluguel de ferramentas' ? 'Aluguéis' : b.name === 'Créditos de ferramentas' ? 'Créditos' : b.name === CONSULTAS ? 'Consultas' : b.name}</span><small>{b.n}</small></Button>; })}
+      </div><div className="beginner-banner"><Lightbulb size={16} /><span>Não é técnico?</span><Button size="sm" variant="link" onClick={() => setFilter({ ...noModo, modo: 'facil' })}>Assistente rápido<ChevronRight size={14} /></Button></div></>}
 
       {category && chips.length > 1 && <div className="sub-level">
         <div className="sub-level-head"><p className="level-label">2. {category === 'Serviços IMEI' || category === CONSULTAS ? 'Marca' : 'Ferramenta'} <span>em {category}</span></p>{chips.length > 12 && <input aria-label="Filtrar ferramentas ou marcas" value={chipQ} onChange={e => setChipQ(e.target.value)} placeholder="Filtrar…" className="text-xs w-40 py-1.5" />}</div>
@@ -121,7 +114,7 @@ function StoreHome() {
         <div className="filter-bar-right">
           {category === 'Serviços IMEI' && <select aria-label="Tipo de serviço" value={tipo} onChange={e => { const { service: _s, tipo: _t, ...rest } = noModo; setFilter({ ...rest, ...(e.target.value ? { tipo: e.target.value } : {}) }); }} className="text-xs w-auto py-2"><option value="">Todos os tipos</option>{Object.entries(serviceTypes).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>}
           {category === 'Serviços IMEI' && <select aria-label="Região" value={regiao} onChange={e => { const { service: _s, regiao: _r, ...rest } = noModo; setFilter({ ...rest, ...(e.target.value ? { regiao: e.target.value } : {}) }); }} className="text-xs w-auto py-2"><option value="">Todas as regiões</option>{regions.map(r => <option key={r} value={r}>{r}</option>)}</select>}
-          <div className="view-toggle"><button type="button" aria-label="Grade" data-active={view === 'grid'} onClick={() => setView('grid')}><LayoutGrid size={15} /></button><button type="button" aria-label="Lista" data-active={view === 'list'} onClick={() => setView('list')}><List size={15} /></button></div>
+          <div className="view-toggle"><Button variant="ghost" size="icon" type="button" aria-label="Grade" title="Grade" aria-pressed={view === 'grid'} data-active={view === 'grid'} onClick={() => setView('grid')}><LayoutGrid size={17} /></Button><Button variant="ghost" size="icon" type="button" aria-label="Lista" title="Lista" aria-pressed={view === 'list'} data-active={view === 'list'} onClick={() => setView('list')}><List size={17} /></Button></div>
         </div>
       </div>
       {hasFilters && <div className="active-filters">
@@ -130,12 +123,12 @@ function StoreHome() {
         {query && <span className="filter-chip">“{query}”</span>}
         {tipo && <span className="filter-chip">{serviceTypes[tipo] ?? tipo}</span>}
         {regiao && <span className="filter-chip">{regiao}</span>}
-        <button type="button" className="filter-chip clear" onClick={() => { setQuery(''); setFilter({}); }}><X size={12} />Limpar tudo</button>
+        <Button variant="ghost" size="sm" type="button" className="filter-chip clear" onClick={() => { setQuery(''); setFilter({}); }}><X size={14} />Limpar tudo</Button>
       </div>}
 
       {!list.length ? <div className="empty-state"><PackageSearch /><h2>Nenhum serviço encontrado</h2><p>Tente outra ferramenta, marca ou sigla.</p></div>
-        : view === 'grid' ? <div className="catalog-grid">{shown.map(s => <CatalogCard key={s.id} service={s} onOpen={() => setFilter({ ...noModo, service: s.id })} />)}</div>
-        : <div className="catalog-list">{shown.map(s => <button type="button" key={s.id} className="catalog-list-row" onClick={() => setFilter({ ...noModo, service: s.id })}><span className="flex items-center gap-3 min-w-0"><span className={`catalog-list-thumb ${tones[s.category] ?? ''}`}>{serviceMonogram(s.title, s.brand)}</span><span className="min-w-0"><span className="block text-sm font-bold truncate">{s.title}</span><span className="block text-xs text-muted-foreground">{s.category} · {s.delivery_time}</span></span></span><strong className="whitespace-nowrap">{money(s.price_cents)}</strong></button>)}</div>}
+        : view === 'grid' ? <div className="catalog-grid">{shown.map(s => <CatalogCard key={s.id} service={s} onOpen={() => setFilter({ ...noModo, q: query, service: s.id })} />)}</div>
+        : <div className="catalog-list">{shown.map(s => <Button variant="ghost" type="button" key={s.id} className="catalog-list-row" onClick={() => setFilter({ ...noModo, q: query, service: s.id })}><span className="catalog-list-thumb" aria-hidden>{serviceMonogram(s.title, s.brand)}</span><span className="catalog-list-content"><span className="catalog-list-title">{s.title}</span><span className="catalog-list-meta">{s.subcategory || s.category} · {s.delivery_time}</span></span><span className="catalog-list-price"><strong>{money(s.price_cents)}</strong><ChevronRight size={16} /></span></Button>)}</div>}
       {list.length > limit && <div className="load-more"><Button variant="outline" onClick={() => setLimit(limit + 48)}>Mostrar mais ({list.length - limit})</Button></div>}
       {settings.demo_mode && <div className="info-note warning-note mt-6">Loja em demonstração: preços e chave PIX são de teste. Nenhum valor é cobrado de verdade.</div>}
     </section>
@@ -151,11 +144,11 @@ function StoreHome() {
       </DialogContent>
     </Dialog>
     {selected && <OrderDialog service={selected} open onOpenChange={open => { if (!open) { const { service: _s, ...rest } = search; setFilter(rest); } }} />}
-  </StoreShell>;
+  </>;
 }
 
 function CatalogCard({ service, onOpen }: { service: Service; onOpen: () => void }) {
-  return <button type="button" className="catalog-card" onClick={onOpen} aria-label={`${service.title} — ${money(service.price_cents)}`}>
+  return <Button variant="ghost" type="button" className="catalog-card" onClick={onOpen} aria-label={`${service.title} — ${money(service.price_cents)}`}>
     <span className={`catalog-thumb ${tones[service.category] ?? ''}`}><span className="catalog-monogram">{serviceMonogram(service.title, service.brand)}</span><span className="catalog-thumb-tag">{service.category}</span></span>
     <span className="catalog-card-body">
       <span className="catalog-card-group">{profileOf(service)?.sub ?? (service.subcategory || service.group_name || service.brand)}</span>
@@ -163,5 +156,5 @@ function CatalogCard({ service, onOpen }: { service: Service; onOpen: () => void
       <span className="catalog-card-meta"><Clock3 size={11} />{service.delivery_time}{service.region === 'Brasil' && <span className="category-label">Brasil</span>}{profileOf(service) && <span className="level-tag" data-tech={profileOf(service)?.tech}>{profileOf(service)?.tech ? 'Técnico' : 'Fácil'}</span>}</span>
       <span className="catalog-card-foot"><span className="catalog-card-price">{money(service.price_cents)}</span><span className="cart-btn" aria-hidden><ShoppingCart size={15} /></span></span>
     </span>
-  </button>;
+  </Button>;
 }

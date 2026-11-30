@@ -4,7 +4,6 @@ import { useSuspenseQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { ClipboardList, Boxes, SlidersHorizontal, Save, Pencil, ShieldCheck, Wallet, LayoutDashboard, Users, History, RefreshCw, Calculator, Send, Undo2, Ban, CheckCircle2, Languages, FolderTree } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { StoreShell } from '@/components/store/shell';
 import { adminQuery, catalogQuery } from '@/lib/store.queries';
 import { updateServices, translateServices, saveCategory, updateOrderStatus, saveSettings, reviewTopup, syncGsmServices, recalcPrices, adjustBalance, setCustomerBlocked, refundOrder, resendOrder, refreshOrderStatus, setMarginForAll } from '@/lib/store.functions';
 import { serviceTypes, regions } from '@/lib/gsm-mapping';
@@ -42,10 +41,10 @@ function Admin() {
   const { data } = useSuspenseQuery(adminQuery);
   const { data: { settings } } = useSuspenseQuery(catalogQuery);
   const [tab, setTab] = useState<Tab>('resumo');
-  if (!data.allowed) return <StoreShell><div className="site-container page-section empty-state"><ShieldCheck /><h2>Acesso restrito</h2><p>Esta área é exclusiva do administrador da loja.</p></div></StoreShell>;
+  if (!data.allowed) return <div className="site-container page-section empty-state"><ShieldCheck /><h2>Acesso restrito</h2><p>Esta área é exclusiva do administrador da loja.</p></div>;
   const pendingTopups = data.topups.filter(t => t.status === 'em_analise' || t.status === 'aguardando_pagamento').length;
   const pendingOrders = data.orders.filter(o => o.status === 'em_analise').length;
-  return <StoreShell>
+  return <>
     <div className="site-container page-section">
       <h1 className="text-2xl font-extrabold mb-1">Painel</h1>
       <p className="text-sm text-muted-foreground mb-6">Tudo da loja em um lugar.</p>
@@ -61,7 +60,7 @@ function Admin() {
       {tab === 'ajustes' && <SettingsPanel settings={settings} gsm={data.gsm} runs={data.syncRuns} />}
       {tab === 'registro' && <AuditPanel audit={data.audit} />}
     </div>
-  </StoreShell>;
+  </>;
 }
 
 function Panel({ title, description, children, actions }: { title: string; description: string; children: ReactNode; actions?: ReactNode }) {

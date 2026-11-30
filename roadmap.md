@@ -19,4 +19,13 @@
 - [x] Validar consulta de saldo e sincronização do catálogo sem realizar pedidos pagos; 3.677 serviços importados e listagem completa conferida.
 - [x] Fase 1: importar IMEI + Servidor, tradução PT-BR, categorias, margens, sincronização a cada 6h e painel de revisão.
 - [ ] Pedidos de serviços de servidor (fora da fase 1; checkout não alterado).
-- [ ] Analisar a planilha de organização dos menus e encaixar a hierarquia no plano do novo menu.
+- [x] Analisar e importar a organização da planilha; hierarquia da bancada e assistente integrados.
+
+# Revisão de navegação e design
+- [x] Menu único em todas as telas e retorno claro nos pedidos e login.
+- [x] Loja compacta, cards legíveis, busca e filtros consistentes.
+- [x] Conta e pedido limpos, entrega copiável e atualização acessível.
+- [x] Contraste dos temas, áreas de toque e camadas no celular.
+- [x] Verificar navegação autenticada, celular e computador; executar testes.
+
+Validação desta revisão: navegação e compra aberta com conta temporária, cinco larguras de tela, zero erros de execução e 55 testes aprovados. Não houve pagamento real, envio ao fornecedor nem validação de entrega real; as pendências de integração acima permanecem fora desta revisão visual.

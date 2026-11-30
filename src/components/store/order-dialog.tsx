@@ -49,7 +49,7 @@ export function OrderDialog({ service, open, onOpenChange }: { service: Service;
     } catch (e) { setError(e instanceof Error ? e.message : 'Não foi possível criar o pedido.'); }
     finally { setBusy(false); }
   }
-  const liveLabel = live === 'checking' ? 'Conferindo…' : live === 'ok' ? 'Online agora' : live === 'inactive' ? 'Pausado pelo fornecedor' : live === 'changed' ? 'Preço em atualização' : 'Sem confirmação';
+  const liveLabel = live === 'checking' ? 'Conferindo…' : live === 'ok' ? 'Disponível' : live === 'inactive' ? 'Pausado pelo fornecedor' : live === 'changed' ? 'Preço em atualização' : 'Sem confirmação';
   const hrs = rentalHours(service.title);
   const ModeIcon = mode === 'aluguel' ? KeyRound : mode === 'remoto' ? MonitorSmartphone : ScanLine;
   const modeLabel = mode === 'aluguel' ? (hrs ? `${hrs}h de acesso` : 'Chave digital') : mode === 'remoto' ? 'Remoto via PC' : 'Direto no servidor';

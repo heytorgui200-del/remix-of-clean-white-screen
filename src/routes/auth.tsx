@@ -1,12 +1,13 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { createFileRoute, useNavigate } from '@tanstack/react-router';
-import { Mail, Lock, UserRound, ArrowRight, ShieldCheck, Chrome, Zap } from 'lucide-react';
+import { createFileRoute, useNavigate, Link } from '@tanstack/react-router';
+import { Mail, Lock, UserRound, ArrowRight, ArrowLeft, ShieldCheck, Chrome, Zap } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
 import { lovable } from '@/integrations/lovable';
 import { useAuth } from '@/components/store/auth-provider';
 import { Brand } from '@/components/store/shell';
 import { pageHead } from '@/lib/store';
+import { safeReturnPath } from '@/lib/navigation';
 
 type AuthSearch = { redirect?: string; service?: string };
 type Busy = '' | 'email' | 'google' | 'lovable';
@@ -14,10 +15,10 @@ type Busy = '' | 'email' | 'google' | 'lovable';
 // Voltar para onde o cliente estava: /auth?redirect=... vem do bloqueio de área privada,
 // /auth?service=... vem do botão "Entrar para continuar" dentro do pedido.
 export const Route = createFileRoute('/auth')({
-  validateSearch: (input: Record<string, unknown>): AuthSearch => ({
-    ...(typeof input['redirect'] === 'string' && input['redirect'].startsWith('/') ? { redirect: input['redirect'] } : {}),
-    ...(typeof input['service'] === 'string' ? { service: input['service'] } : {}),
-  }),
+  validateSearch: (input: Record<string, unknown>): AuthSearch => {
+    const redirect = safeReturnPath(input['redirect']);
+    return { ...(redirect ? { redirect } : {}), ...(typeof input['service'] === 'string' ? { service: input['service'] } : {}) };
+  },
   head: () => pageHead('Entrar ou criar conta', 'Acesse sua conta QuebrouFRP para acompanhar pedidos, enviar comprovantes e falar com o suporte.'),
   component: Auth,
 });
@@ -34,6 +35,7 @@ function Auth() {
   function go() {
     if (search.service) { void navigate({ to: '/', search: { service: search.service } }); return; }
     if (search.redirect) { window.location.assign(search.redirect); return; }
+    try { const saved = safeReturnPath(sessionStorage.getItem('qfrp-auth-return')); sessionStorage.removeItem('qfrp-auth-return'); if (saved) { window.location.assign(saved); return; } } catch { /* Storage is optional. */ }
     void navigate({ to: '/minha-conta' });
   }
 
@@ -63,6 +65,8 @@ function Auth() {
   async function oauth(provider: 'google' | 'lovable') {
     setError(''); setNotice(''); setBusy(provider);
     try {
+      const destination = search.service ? `/?service=${encodeURIComponent(search.service)}` : safeReturnPath(search.redirect);
+      try { if (destination) sessionStorage.setItem('qfrp-auth-return', destination); else sessionStorage.removeItem('qfrp-auth-return'); } catch { /* Storage is optional. */ }
       const result = await lovable.auth.signInWithOAuth(provider, { redirect_uri: `${window.location.origin}/auth` });
       if (result.error) throw result.error;
       if (!result.redirected) go();
@@ -71,9 +75,10 @@ function Auth() {
 
   return <div className="site-container auth-layout">
     <div className="auth-intro">
+      <Button variant="link" className="back-link" asChild><Link to="/"><ArrowLeft />Voltar à loja</Link></Button>
       <Brand />
       <h1>Sua conta, <span className="text-primary">seus pedidos</span>.</h1>
-      <p>Entre para gerar pedidos, guardar o código de atendimento, enviar o comprovante do PIX e acompanhar o andamento em um só lugar.</p>
+      <p>Entre para comprar com saldo e acompanhar seus pedidos e resultados.</p>
       <div className="hero-benefits mt-7">
         <span><ShieldCheck />Dados só seus</span>
         <span><Zap />Pedido gerado na hora</span>
