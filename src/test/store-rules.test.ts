@@ -3,13 +3,24 @@ import { createRouter } from "@tanstack/react-router";
 import { describe, expect, it } from "vitest";
 
 import { routeTree } from "@/routeTree.gen";
-import { canSubmitReceipt, whatsappUrl, telegramUrl, catalogSettings } from "@/lib/store";
+import { canSubmitReceipt, whatsappUrl, telegramUrl, catalogSettings, cheapestFirst } from "@/lib/store";
 
 const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
 
 // Regras que o dono da loja definiu: comprovante só entra enquanto o pedido espera
 // pagamento, e nenhum link de suporte aparece com os contatos de demonstração vazios.
 describe("Regras da loja", () => {
+  it("mostra sempre os mais baratos primeiro, sem priorizar Brasil ou destaques", () => {
+    const services = [
+      { price_cents: 5000, region: 'Brasil', featured: true },
+      { price_cents: 100, region: 'Global', featured: false },
+      { price_cents: 600, region: 'Brasil', featured: false },
+      { price_cents: 300, region: 'Global', featured: true },
+    ];
+    expect(cheapestFirst(services).map(s => s.price_cents)).toEqual([100, 300, 600, 5000]);
+    expect(cheapestFirst(services.filter(s => s.region === 'Brasil')).map(s => s.price_cents)).toEqual([600, 5000]);
+    expect(services.map(s => s.price_cents)).toEqual([5000, 100, 600, 300]);
+  });
   it("mantém o catálogo em modo teste quando um remix não tem configurações", () => {
     const settings = catalogSettings(null);
     expect(settings.demo_mode).toBe(true);

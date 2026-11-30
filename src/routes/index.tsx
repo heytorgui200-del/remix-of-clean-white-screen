@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { StoreShell } from '@/components/store/shell';
 import { catalogQuery } from '@/lib/store.queries';
 import { serviceTypes, regions } from '@/lib/gsm-mapping';
-import { filterServices, money, pageHead, serviceMonogram, type Service } from '@/lib/store';
+import { cheapestFirst, filterServices, money, pageHead, serviceMonogram, type Service } from '@/lib/store';
 import { OrderDialog } from '@/components/store/order-dialog';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { problems, assistantBrands, matchesBrand, problemOf, profileOf, glossaryFor } from '@/lib/catalog-guide';
@@ -45,7 +45,6 @@ function StoreHome() {
   const marca = search.marca ?? '';
   const problema = search.problema ?? '';
   const [query, setQuery] = useState(search.q ?? '');
-  const [sort, setSort] = useState('featured');
   const [view, setView] = useState<'grid' | 'list'>('grid');
   const [limit, setLimit] = useState(48);
   const [chipQ, setChipQ] = useState('');
@@ -62,9 +61,8 @@ function StoreHome() {
   }, [services, category]);
   const visibleChips = chips.filter(([b]) => !chipQ || b.toLowerCase().includes(chipQ.toLowerCase()));
 
-  const list = filterServices(services.filter(s => (!category || inBlock(s, category)) && (!marca || matchesBrand(s, marca)) && (!problema || problemOf(s) === problema)), 'Todos', query, '')
-    .filter(s => (!brand || (s.subcategory || s.brand) === brand) && (category !== 'Serviços IMEI' || ((!tipo || s.service_type === tipo) && (!regiao || s.region === regiao))))
-    .sort((a, b) => Number(b.region === 'Brasil') - Number(a.region === 'Brasil') || (sort === 'price-asc' ? a.price_cents - b.price_cents : sort === 'price-desc' ? b.price_cents - a.price_cents : Number(b.featured) - Number(a.featured)));
+  const list = cheapestFirst(filterServices(services.filter(s => (!category || inBlock(s, category)) && (!marca || matchesBrand(s, marca)) && (!problema || problemOf(s) === problema)), 'Todos', query, '')
+    .filter(s => (!brand || (s.subcategory || s.brand) === brand) && (category !== 'Serviços IMEI' || ((!tipo || s.service_type === tipo) && (!regiao || s.region === regiao)))));
   const shown = list.slice(0, limit);
   const selected = services.find(s => s.id === search.service);
   const setFilter = (next: StoreSearch) => void navigate({ search: next });
@@ -111,7 +109,6 @@ function StoreHome() {
         <div className="filter-bar-right">
           {category === 'Serviços IMEI' && <select aria-label="Tipo de serviço" value={tipo} onChange={e => { const { service: _s, tipo: _t, ...rest } = noModo; setFilter({ ...rest, ...(e.target.value ? { tipo: e.target.value } : {}) }); }} className="text-xs w-auto py-2"><option value="">Todos os tipos</option>{Object.entries(serviceTypes).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>}
           {category === 'Serviços IMEI' && <select aria-label="Região" value={regiao} onChange={e => { const { service: _s, regiao: _r, ...rest } = noModo; setFilter({ ...rest, ...(e.target.value ? { regiao: e.target.value } : {}) }); }} className="text-xs w-auto py-2"><option value="">Todas as regiões</option>{regions.map(r => <option key={r} value={r}>{r}</option>)}</select>}
-          <select aria-label="Ordenar serviços" value={sort} onChange={e => setSort(e.target.value)} className="text-xs w-auto py-2"><option value="featured">Recomendados</option><option value="price-asc">Menor preço</option><option value="price-desc">Maior preço</option></select>
           <div className="view-toggle"><button type="button" aria-label="Grade" data-active={view === 'grid'} onClick={() => setView('grid')}><LayoutGrid size={15} /></button><button type="button" aria-label="Lista" data-active={view === 'list'} onClick={() => setView('list')}><List size={15} /></button></div>
         </div>
       </div>

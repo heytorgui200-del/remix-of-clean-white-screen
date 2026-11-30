@@ -66,6 +66,9 @@ export function filterServices(services: Service[], category: string, query: str
     (`${s.title} ${s.original_title ?? ''} ${s.brand} ${s.gbrand ?? ''} ${s.category} ${s.subcategory} ${s.description}`.toLocaleLowerCase('pt-BR').includes(term) || (!!queryProblem && problemOf(s) === queryProblem)),
   );
 }
+export function cheapestFirst<T extends Pick<Service, 'price_cents'>>(services: T[]): T[] {
+  return [...services].sort((a, b) => a.price_cents - b.price_cents);
+}
 export function canSubmitReceipt(order: Pick<Order, 'status'>) { return order.status === 'aguardando_pagamento'; }
 export function canSubmitTopupReceipt(topup: Pick<WalletTopup, 'status'>) { return topup.status === 'aguardando_pagamento'; }
 export function canPayWithWallet(balanceCents: number, priceCents: number) { return balanceCents >= priceCents && priceCents > 0; }
