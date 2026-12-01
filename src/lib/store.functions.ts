@@ -16,16 +16,7 @@ export const getCatalog = createServerFn({ method: 'GET' }).handler(async () => 
     console.error('Catalog read failed', { services: services.error, settings: settings.error });
     throw new Error('Não foi possível carregar o catálogo. Tente novamente.');
   }
-  // Mais comprados: só ids e contagens dos pedidos recentes, sem nenhum dado de cliente.
-  let popular: string[] = [];
-  try {
-    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
-    const recent = await supabaseAdmin.from('orders').select('service_id').neq('status', 'cancelado').order('created_at', { ascending: false }).limit(1000);
-    const count = new Map<string, number>();
-    for (const r of recent.data ?? []) count.set(r.service_id, (count.get(r.service_id) ?? 0) + 1);
-    popular = [...count.entries()].sort((a, b) => b[1] - a[1]).slice(0, 24).map(([id]) => id);
-  } catch (e) { console.error('popular read failed', e instanceof Error ? e.message : e); }
-  return { services: withGuide(services.data), settings: catalogSettings(settings.data), categories: categories.data ?? [], popular };
+  return { services: withGuide(services.data), settings: catalogSettings(settings.data), categories: categories.data ?? [] };
 });
 export const placeOrder = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => orderSchema.parse(input)).handler(async ({ data, context }) => {

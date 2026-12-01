@@ -2,13 +2,11 @@ import { useRef, useState, type FormEvent } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useSuspenseQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { RefreshCw, Copy, Check, UploadCloud, ShieldCheck, ArrowLeft, Clock3, FileCheck2, Eye, EyeOff, Download, MessageCircle, Repeat } from 'lucide-react';
+import { RefreshCw, Copy, Check, UploadCloud, ShieldCheck, ArrowLeft, Clock3, FileCheck2, Eye, EyeOff, Download, MessageCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/components/store/auth-provider';
 import { CopyValue } from '@/components/store/copy-value';
-import { OrderSteps } from '@/components/store/order-steps';
-import { displayTitle } from '@/lib/service-title';
 import { toolInstaller } from '@/lib/checkout-mode';
 import { catalogQuery, orderQuery } from '@/lib/store.queries';
 import { money, pageHead, statusLabels, canSubmitReceipt } from '@/lib/store';
@@ -80,7 +78,7 @@ function OrderDetail() {
     <section className="site-container page-section order-page">
       <Button variant="link" asChild className="back-link"><Link to="/minha-conta"><ArrowLeft />Voltar aos pedidos</Link></Button>
       <div className="page-title-row"><div><p className="eyebrow">{order.code}{order.is_demo ? ' · Demonstração' : ''}</p><h1 className="store-title">Seu pedido</h1></div><Button variant="outline" size="sm" disabled={checking || isFetching} onClick={() => void checkStatus()}><RefreshCw className={checking || isFetching ? 'animate-spin' : ''} />{checking ? 'Atualizando…' : 'Atualizar'}</Button></div>
-      <div className="order-hero"><h2>{displayTitle({ title: order.service_title })}</h2><div><span className={`order-status ${order.status}`}>{statusLabels[order.status] ?? order.status}</span><strong>{money(order.price_cents)}</strong><span><Clock3 size={15} />{order.delivery_time}</span></div><OrderSteps order={order} /><Button variant="outline" size="sm" asChild className="w-fit"><Link to="/" search={{ service: order.service_id }}><Repeat />Comprar de novo</Link></Button></div>
+      <div className="order-hero"><h2>{order.service_title}</h2><div><span className={`order-status ${order.status}`}>{statusLabels[order.status] ?? order.status}</span><strong>{money(order.price_cents)}</strong><span><Clock3 size={15} />{order.delivery_time}</span></div></div>
       {(error || readError) && <p role="alert" className="form-error">{error || 'Não foi possível atualizar. Tente novamente.'}</p>}
       {order.provider_result && order.status === 'concluido' ? <section className="order-delivery"><div className="page-title-row"><h2>{isRental ? 'Seu acesso à ferramenta' : 'Resultado do serviço'}</h2><FileCheck2 className="text-green" /></div>{isRental && <Button variant="outline" size="sm" onClick={() => setRevealed(v => !v)}>{revealed ? <EyeOff /> : <Eye />}{revealed ? 'Ocultar acesso' : 'Revelar acesso'}</Button>}{!isRental || revealed ? <pre className="delivery-text">{order.provider_result}</pre> : <p className="text-muted-foreground">Acesso disponível. Revele para visualizar seus dados.</p>}<CopyValue value={order.provider_result} label={isRental ? 'Copiar acesso' : 'Copiar resultado'} />{installer && <Button variant="link" asChild><a href={installer.url} target="_blank" rel="noopener noreferrer"><Download />Baixar {installer.name}</a></Button>}</section> : null}
       {order.admin_note && <div className="info-note mt-4"><strong>Mensagem da equipe:</strong> {order.admin_note}</div>}

@@ -10,7 +10,6 @@ import { serviceTypes } from '@/lib/gsm-mapping';
 import { profileOf } from '@/lib/catalog-guide';
 import { money, orderSchema, serviceFields, type Service } from '@/lib/store';
 import { ServiceThumb } from './service-thumb';
-import { displayTitle } from '@/lib/service-title';
 import { placeOrder, checkServiceLive } from '@/lib/store.functions';
 import { useQueryClient } from '@tanstack/react-query';
 import { PixCharge } from './pix-charge';
@@ -67,7 +66,7 @@ export function OrderDialog({ service, open, onOpenChange }: { service: Service;
     <div className="sheet-grip" aria-hidden="true"/>
     <DialogHeader className="text-left">
       <div className="sheet-chips"><span className={`sheet-chip sheet-chip-${mode}`}><ModeIcon size={13}/>{modeLabel}</span><span className={`sheet-live sheet-live-${live}`} role="status"><i/>{liveLabel}</span></div>
-      <div className="sheet-head-row"><span className="sheet-thumb" aria-hidden><ServiceThumb service={service} /></span><DialogTitle className="sheet-title">{displayTitle(service)}</DialogTitle></div>
+      <div className="sheet-head-row"><span className="sheet-thumb" aria-hidden><ServiceThumb service={service} /></span><DialogTitle className="sheet-title">{service.title}</DialogTitle></div>
       <DialogDescription className="sheet-meta">{service.category}{service.subcategory ? ` · ${service.subcategory}` : ''} · {service.delivery_time}</DialogDescription>
     </DialogHeader>
     <div className="sheet-price"><div><span>Total</span><strong>{money(service.price_cents)}</strong></div><p>{receives}</p></div>
@@ -81,9 +80,8 @@ export function OrderDialog({ service, open, onOpenChange }: { service: Service;
       <details className="sheet-details"><summary>Adicionar observação</summary><textarea id="notes" name="notes" aria-label="Observações" rows={2} maxLength={1500} className="mt-2 w-full" placeholder={isDevice ? 'Versão do sistema ou detalhes do aparelho' : 'Alguma informação extra'}/></details>
       <label className="checkbox-label sheet-consent"><input type="checkbox" name="authorized" required/><span>{isDevice ? 'Declaro que tenho 18 anos ou mais, que o aparelho é meu ou tenho autorização/ordem de serviço do proprietário, e que ele não tem queixa de roubo, furto ou bloqueio judicial.' : 'Declaro ter 18 anos ou mais, que os dados estão corretos e que uso a ferramenta de forma legítima.'} Li e aceito os <Link to="/termos" target="_blank" className="underline">Termos</Link>.</span></label>
       {error && <p role="alert" className="form-error">{error}</p>}
-      <dl className="sheet-ledger"><div><dt>Seu saldo</dt><dd>{money(balanceCents)}</dd></div><div><dt>Este serviço</dt><dd>− {money(service.price_cents)}</dd></div><div className={canWallet ? '' : 'short'}><dt>{canWallet ? 'Sobra' : 'Falta'}</dt><dd>{money(Math.abs(balanceCents - service.price_cents))}</dd></div></dl>
-      {canWallet ? <Button type="submit" size="lg" className="w-full sheet-cta" disabled={busy || live === 'inactive' || !remoteReady || imeiNote === 'bad'}>{busy ? 'Gerando pedido…' : !remoteReady ? 'Confirme os 3 itens acima' : `Liberar acesso · ${money(service.price_cents)}`}<ArrowRight/></Button> : <div className="pix-inline"><p className="pix-inline-note">Faltam {money(service.price_cents - balanceCents)}. Pague por PIX aqui mesmo: assim que cair, o pedido sai sozinho.</p><PixCharge amountCents={missingTopupCents(service.price_cents, balanceCents)} label={`Adicionar ${money(missingTopupCents(service.price_cents, balanceCents))} via PIX`} onPaid={onPaid} /></div>}
-      <div className="sheet-foot"><ShieldCheck size={13}/>Entrega aqui no site, na tela do pedido</div>
+      {canWallet ? <Button type="submit" size="lg" className="w-full sheet-cta" disabled={busy || live === 'inactive' || !remoteReady || imeiNote === 'bad'}>{busy ? 'Gerando pedido…' : !remoteReady ? 'Confirme os 3 itens acima' : mode === 'aluguel' ? `Liberar acesso · ${money(service.price_cents)}` : `Pagar ${money(service.price_cents)}`}<ArrowRight/></Button> : <div className="pix-inline"><p className="pix-inline-note">Faltam {money(service.price_cents - balanceCents)}. Pague por PIX aqui mesmo: assim que cair, o pedido sai sozinho.</p><PixCharge amountCents={missingTopupCents(service.price_cents, balanceCents)} label={`Adicionar ${money(missingTopupCents(service.price_cents, balanceCents))} via PIX`} onPaid={onPaid} /></div>}
+      <div className="sheet-foot"><ShieldCheck size={13}/>Saldo: {money(balanceCents)}{canWallet ? ` · fica ${money(balanceCents - service.price_cents)}` : ''} · entrega aqui no site</div>
     </form>}
   </DialogContent></Dialog>;
 }

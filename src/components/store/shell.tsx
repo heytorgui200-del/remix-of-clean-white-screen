@@ -1,25 +1,22 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useRouterState, useNavigate, useHydrated } from '@tanstack/react-router';
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
-import { Smartphone, Search, Wallet, Menu, X, ShieldCheck, LogOut, Zap, Store, Moon, Sun, Package, LifeBuoy } from 'lucide-react';
+import { Smartphone, Search, Wallet, Menu, X, ShieldCheck, LogOut, Zap, Store, Moon, Sun, Compass, Clock3, Package } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
 import { catalogQuery } from '@/lib/store.queries';
 import { money } from '@/lib/store';
 import { useAuth } from './auth-provider';
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 export function Brand() { return <Link to="/" className="brand" aria-label="QuebrouFRP — Loja"><span className="brand-icon"><Smartphone strokeWidth={2.4} /></span><span>Quebrou<span className="brand-frp">FRP</span></span></Link>; }
 const links = [{ to: '/', label: 'Loja', icon: Store }, { to: '/minha-conta', label: 'Meus pedidos' }, { to: '/como-funciona', label: 'Como funciona' }, { to: '/suporte', label: 'Suporte' }] as const;
-const faq = [
-  ['Como recebo o acesso?', 'Depois do pagamento com saldo, o pedido vai direto ao fornecedor e o resultado aparece na tela do pedido, com botão para copiar.'],
-  ['Como coloco saldo?', 'Na Carteira, escolha o valor e pague o PIX. O saldo cai sozinho em segundos.'],
-  ['E se o serviço falhar?', 'Se o fornecedor recusar o pedido, o valor volta automaticamente para a sua carteira.'],
-] as const;
 export function StoreShell({ children }: { children: ReactNode }) {
   const [menu, setMenu] = useState(false);
   const [topQuery, setTopQuery] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
   const pathname = useRouterState({ select: s => s.location.pathname });
-  useEffect(() => { setMenu(false); }, [pathname]);
+  const search = useRouterState({ select: s => s.location.search });
+  useEffect(() => { setMenu(false); setSearchOpen(false); }, [pathname]);
   const auth = useAuth();
   const hydrated = useHydrated();
   const user = hydrated ? auth.user : null;
@@ -43,7 +40,7 @@ export function StoreShell({ children }: { children: ReactNode }) {
     <header className="pill-header-wrap">
       <div className="site-container">
         <div className="pill-header">
-          <Brand />{settings.demo_mode && <span className="test-badge header-test" title="Loja em modo teste: nada é cobrado de verdade">Modo teste</span>}
+          <Brand />
           <form className="header-search" onSubmit={submitTopSearch} role="search">
             <Search />
             <input value={topQuery} onChange={e => setTopQuery(e.target.value)} placeholder="Buscar serviços, marca..." aria-label="Buscar na loja" />
@@ -76,22 +73,21 @@ export function StoreShell({ children }: { children: ReactNode }) {
     </header>
     <main>{children}</main>
     <nav className="app-dock" aria-label="Atalhos">
-      <Link to="/" search={{}} className={`dock-item ${pathname === '/' ? 'active' : ''}`}><Store size={20} /><span>Início</span></Link>
-      <Link to="/minha-conta" className={`dock-item ${pathname === '/minha-conta' || pathname.startsWith('/pedido/') ? 'active' : ''}`}><Package size={20} /><span>Pedidos</span></Link>
-      <Link to="/carteira" className={`dock-item ${pathname === '/carteira' ? 'active' : ''}`}><Wallet size={20} /><span>Carteira</span></Link>
-      <Link to="/suporte" className={`dock-item ${pathname === '/suporte' ? 'active' : ''}`}><LifeBuoy size={20} /><span>Suporte</span></Link>
+      <Link to="/" search={{}} className={`dock-item ${pathname === '/' && !search.category && !search.modo ? 'active' : ''}`}><Store size={19} /><span>Início</span></Link>
+      <Link to="/" search={{ modo: 'facil' }} className={`dock-item ${pathname === '/' && search.modo === 'facil' ? 'active' : ''}`}><Compass size={19} /><span>Assistente</span></Link>
+      <Link to="/" search={{ category: 'Aluguel de ferramentas' }} className={`dock-item ${pathname === '/' && search.category === 'Aluguel de ferramentas' ? 'active' : ''}`}><Clock3 size={19} /><span>Aluguéis</span></Link>
+      <Button variant="ghost" type="button" className="dock-item" onClick={() => setSearchOpen(true)}><Search size={19} /><span>Buscar</span></Button>
+      <Link to="/minha-conta" className={`dock-item ${pathname === '/minha-conta' || pathname.startsWith('/pedido/') ? 'active' : ''}`}><Package size={19} /><span>Pedidos</span></Link>
     </nav>
+    <Dialog open={searchOpen} onOpenChange={setSearchOpen}><DialogContent className="dock-search-dialog"><DialogTitle>Buscar serviço</DialogTitle><DialogDescription>Ferramenta, marca ou sigla</DialogDescription><form onSubmit={e => { submitTopSearch(e); setSearchOpen(false); }} role="search"><input value={topQuery} onChange={e => setTopQuery(e.target.value)} placeholder="UnlockTool, FRP, MDM…" aria-label="O que você procura?" /><Button type="submit" size="icon" aria-label="Buscar"><Search /></Button></form></DialogContent></Dialog>
     <footer className="site-footer">
       <div className="site-container">
         <div className="footer-main">
           <div><Brand /><p>Aluguel de ferramentas e serviços GSM. Recarregue via PIX e compre com saldo.</p></div>
-          <nav className="footer-links" aria-label="Rodapé"><Link to="/">Loja</Link><Link to="/carteira">Carteira</Link><Link to="/como-funciona">Como funciona</Link><Link to="/suporte">Suporte</Link><Link to="/termos">Termos de Uso</Link><Link to="/privacidade">Privacidade</Link>{isAdmin && <Link to="/admin">Administração</Link>}</nav>
+          <nav className="footer-links" aria-label="Rodapé"><Link to="/">Loja</Link><Link to="/carteira">Carteira</Link><Link to="/como-funciona">Como funciona</Link><Link to="/suporte">Suporte</Link><Link to="/termos">Termos de Uso</Link><Link to="/privacidade">Privacidade</Link><Link to="/admin">{isAdmin ? 'Administração' : 'Área administrativa'}</Link></nav>
         </div>
-        <Accordion type="single" collapsible className="footer-faq">
-          {faq.map(([q, a], i) => <AccordionItem key={q} value={`f${i}`}><AccordionTrigger>{q}</AccordionTrigger><AccordionContent>{a}</AccordionContent></AccordionItem>)}
-        </Accordion>
         <div className="footer-bottom">
-          <p>© 2026 QuebrouFRP. Todos os direitos reservados.</p>
+          <p>© 2026 QuebrouFRP. {settings.demo_mode ? 'Ambiente de demonstração — valores de teste.' : 'Todos os direitos reservados.'}</p>
           <span className="flex items-center gap-2"><ShieldCheck size={12} />Plataforma para técnicos +18 · proibido aparelho de origem ilícita<span className="mx-1">·</span><Zap size={12} className="text-primary" />PIX e Carteira</span>
         </div>
       </div>
