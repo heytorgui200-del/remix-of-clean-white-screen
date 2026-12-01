@@ -29,6 +29,13 @@
       "when": 1796006965339,
       "tag": "0003_service_images_admin_policies",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796084431222,
+      "tag": "0004_migration",
+      "breakpoints": true
     }
   ]
 }

@@ -162,6 +162,51 @@ export type Database = {
           },
         ]
       }
+      pix_charges: {
+        Row: {
+          amount_cents: number
+          bonus_cents: number
+          br_code: string
+          br_code_base64: string
+          created_at: string
+          credited_at: string | null
+          dev_mode: boolean
+          expires_at: string | null
+          id: string
+          provider_id: string
+          status: string
+          user_id: string
+        }
+        Insert: {
+          amount_cents: number
+          bonus_cents?: number
+          br_code?: string
+          br_code_base64?: string
+          created_at?: string
+          credited_at?: string | null
+          dev_mode?: boolean
+          expires_at?: string | null
+          id?: string
+          provider_id: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          amount_cents?: number
+          bonus_cents?: number
+          br_code?: string
+          br_code_base64?: string
+          created_at?: string
+          credited_at?: string | null
+          dev_mode?: boolean
+          expires_at?: string | null
+          id?: string
+          provider_id?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           blocked: boolean
@@ -303,6 +348,7 @@ export type Database = {
           pix_recipient: string
           rounding: string
           telegram: string
+          topup_bonus: Json
           usd_rate: number
           whatsapp: string
         }
@@ -315,6 +361,7 @@ export type Database = {
           pix_recipient?: string
           rounding?: string
           telegram?: string
+          topup_bonus?: Json
           usd_rate?: number
           whatsapp?: string
         }
@@ -327,6 +374,7 @@ export type Database = {
           pix_recipient?: string
           rounding?: string
           telegram?: string
+          topup_bonus?: Json
           usd_rate?: number
           whatsapp?: string
         }
@@ -527,9 +575,33 @@ export type Database = {
         Args: { _items: Json; _provider?: string }
         Returns: Json
       }
+      admin_wallet_total: { Args: never; Returns: number }
       calc_price_cents: {
         Args: { _cost: number; _margin: number; _rate: number }
         Returns: number
+      }
+      credit_pix_charge: {
+        Args: { _provider_id: string }
+        Returns: {
+          amount_cents: number
+          bonus_cents: number
+          br_code: string
+          br_code_base64: string
+          created_at: string
+          credited_at: string | null
+          dev_mode: boolean
+          expires_at: string | null
+          id: string
+          provider_id: string
+          status: string
+          user_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "pix_charges"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       effective_price_cents: {
         Args: {

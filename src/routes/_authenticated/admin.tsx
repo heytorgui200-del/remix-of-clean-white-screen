@@ -5,6 +5,8 @@ import { useServerFn } from '@tanstack/react-start';
 import { ClipboardList, Boxes, SlidersHorizontal, Save, Pencil, ShieldCheck, Wallet, LayoutDashboard, Users, History, RefreshCw, Calculator, Send, Undo2, Ban, CheckCircle2, Languages, FolderTree } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { adminQuery, catalogQuery } from '@/lib/store.queries';
+import { saveTopupBonus } from '@/lib/pix.functions';
+import { parseBonusTiers } from '@/lib/wallet-rules';
 import { updateServices, translateServices, saveCategory, updateOrderStatus, saveSettings, reviewTopup, syncGsmServices, recalcPrices, adjustBalance, setCustomerBlocked, refundOrder, resendOrder, refreshOrderStatus, setMarginForAll } from '@/lib/store.functions';
 import { serviceTypes, regions } from '@/lib/gsm-mapping';
 import { providerLabels } from '@/lib/providers';
@@ -85,6 +87,7 @@ function Overview({ data, settings, onGo }: { data: AdminData; settings: StoreSe
     { label: 'Comprovantes de pedido', value: String(data.orders.filter(o => o.status === 'em_analise').length), go: 'pedidos' },
     { label: 'Recargas a aprovar', value: String(data.topups.filter(t => t.status === 'em_analise').length), go: 'recargas' },
     ...([['Saldo no GSM Global', gsm], ['Saldo na Nova API', data.p2]] as const).map(([label, b]) => ({ label, value: b && 'credit' in b ? `US$ ${b.credit.toFixed(2)}` : 'Indisponível', hint: b && 'credit' in b ? (b.credit < 5 ? 'Abaixo de US$ 5 — recarregue' : 'Conectado') : (b && 'error' in b ? b.error : ''), warn: !b || !('credit' in b) || b.credit < 5 })),
+    (() => { const rate = Number(settings.usd_rate); const apis = [gsm, data.p2].reduce((sum, b) => sum + (b && 'credit' in b ? Math.round(b.credit * rate * 100) : 0), 0); const short = apis < data.walletTotalCents; return { label: 'Cobertura de saldo', value: `${money(apis)} / ${money(data.walletTotalCents)}`, hint: short ? `Faltam ${money(data.walletTotalCents - apis)} nas APIs — recarregue` : 'APIs cobrem o saldo dos clientes', warn: short }; })(),
     { label: 'Serviços na loja', value: String(data.services.filter(s => s.active).length), go: 'servicos', hint: settings.last_sync_at ? `Sincronizado ${new Date(settings.last_sync_at).toLocaleString('pt-BR')}` : 'Nunca sincronizado' },
     { label: 'Clientes', value: String(data.customers.length), go: 'clientes' },
   ];
@@ -445,6 +448,7 @@ function SettingsPanel({ settings, gsm, p2, runs }: { settings: StoreSettings; g
   return <Panel title="Configurações" description="Preços, PIX e canais de atendimento.">
     <p className="info-note mb-4 text-xs">{([['GSM Global', gsm], ['Nova API', p2]] as const).map(([n, b]) => `${n}: ${b && 'credit' in b ? `${b.currency} ${b.credit.toFixed(2)}` : b && 'error' in b ? `indisponível (${b.error})` : '—'}`).join(' · ')}</p>
     <SyncBar settings={settings} runs={runs} />
+    <BonusForm raw={settings.topup_bonus} />
     <form onSubmit={submit} className="form-stack settings-form">
       <div className="two-fields">
         <div className="form-field"><label htmlFor="usd_rate">Cotação do dólar (R$)</label><input id="usd_rate" name="usd_rate" type="number" step="0.01" min="0.5" max="50" required defaultValue={Number(settings.usd_rate)} /></div>
@@ -464,7 +468,29 @@ function SettingsPanel({ settings, gsm, p2, runs }: { settings: StoreSettings; g
   </Panel>;
 }
 
-const auditLabels: Record<string, string> = { sincronizar_servicos: 'Sincronizou serviços', recalcular_precos: 'Recalculou preços', ajustar_saldo: 'Ajustou saldo', bloquear_cliente: 'Bloqueou cliente', desbloquear_cliente: 'Desbloqueou cliente', estornar_pedido: 'Cancelou/estornou pedido', salvar_servico: 'Editou serviço', salvar_configuracoes: 'Mudou configurações' };
+function BonusForm({ raw }: { raw: unknown }) {
+  const tiers = parseBonusTiers(raw);
+  const save = useServerFn(saveTopupBonus);
+  const refresh = useRefresh();
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  const row = (i: number) => tiers[i] ?? { min_cents: 0, pct: 0 };
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault(); setBusy(true); setMsg('');
+    const f = new FormData(e.currentTarget);
+    const next = [0, 1, 2].map(i => ({ min_cents: Math.round(Number(String(f.get(`min${i}`) || 0).replace(',', '.')) * 100), pct: Number(String(f.get(`pct${i}`) || 0).replace(',', '.')) })).filter(t => t.min_cents > 0 && t.pct > 0);
+    try { await save({ data: { tiers: next } }); await refresh(); setMsg('Bônus salvo.'); } catch (err) { setMsg(errMsg(err, 'Não foi possível salvar.')); } finally { setBusy(false); }
+  }
+  return <form onSubmit={submit} className="form-stack settings-form mb-5">
+    <h3 className="text-sm font-bold m-0">Bônus por recarga PIX</h3>
+    <p className="text-xs text-muted-foreground m-0">Deixe em branco para não dar bônus naquela faixa. Vale a maior faixa atingida.</p>
+    {[0, 1, 2].map(i => <div className="two-fields" key={i}><div className="form-field"><label htmlFor={`min${i}`}>A partir de (R$)</label><input id={`min${i}`} name={`min${i}`} type="number" step="1" min="0" defaultValue={row(i).min_cents ? row(i).min_cents / 100 : ''} /></div><div className="form-field"><label htmlFor={`pct${i}`}>Bônus (%)</label><input id={`pct${i}`} name={`pct${i}`} type="number" step="0.5" min="0" max="50" defaultValue={row(i).pct || ''} /></div></div>)}
+    {msg && <p className="text-[11px] text-primary m-0">{msg}</p>}
+    <Button type="submit" variant="outline" disabled={busy}><Save />{busy ? 'Salvando…' : 'Salvar bônus'}</Button>
+  </form>;
+}
+
+const auditLabels: Record<string, string> = { salvar_bonus_recarga: 'Mudou bônus de recarga', sincronizar_servicos: 'Sincronizou serviços', recalcular_precos: 'Recalculou preços', ajustar_saldo: 'Ajustou saldo', bloquear_cliente: 'Bloqueou cliente', desbloquear_cliente: 'Desbloqueou cliente', estornar_pedido: 'Cancelou/estornou pedido', salvar_servico: 'Editou serviço', salvar_configuracoes: 'Mudou configurações' };
 function AuditPanel({ audit }: { audit: AuditRow[] }) {
   return <Panel title="Registro de alterações" description="Últimas 100 ações do painel.">
     {!audit.length ? <p className="text-sm text-muted-foreground">Nada registrado ainda.</p> : audit.map(a => <div key={a.id} className="admin-row"><div className="min-w-0"><h3>{auditLabels[a.action] ?? a.action}</h3><p className="break-all">{Object.entries((a.details ?? {}) as Record<string, unknown>).map(([k, v]) => `${k}: ${String(v)}`).join(' · ')}</p></div><span className="text-[11px] text-muted-foreground">{new Date(a.created_at).toLocaleString('pt-BR')}</span></div>)}

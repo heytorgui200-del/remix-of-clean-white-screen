@@ -92,7 +92,7 @@ async function requireAdmin(context: { supabase: { rpc: (...a: never[]) => unkno
 }
 export const getAdminData = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   const role = await context.supabase.rpc('has_role', { _user_id: context.userId, _role: 'admin' });
-  if (!role.data) return { allowed: false as const, services: [], orders: [], topups: [], customers: [], audit: [], gsm: null, p2: null, categories: [], syncRuns: [] };
+  if (!role.data) return { allowed: false as const, services: [], orders: [], topups: [], customers: [], audit: [], gsm: null, p2: null, categories: [], syncRuns: [], walletTotalCents: 0 };
   const { readAllServices } = await import('./store.server');
   const [services, orders, topups, customers, audit] = await Promise.all([
     readAllServices(context.supabase),
@@ -101,9 +101,10 @@ export const getAdminData = createServerFn({ method: 'GET' }).middleware([requir
     context.supabase.rpc('admin_list_customers'),
     context.supabase.from('admin_audit_log').select('*').order('created_at', { ascending: false }).limit(100),
   ]);
-  const [categories, syncRuns] = await Promise.all([
+  const [categories, syncRuns, walletTotal] = await Promise.all([
     context.supabase.from('categories').select('*').order('sort_order').order('name'),
     context.supabase.from('sync_runs').select('*').order('started_at', { ascending: false }).limit(10),
+    context.supabase.rpc('admin_wallet_total'),
   ]);
   if (categories.error || syncRuns.error) throw new Error('Não foi possível carregar a administração.');
   if (services.error || orders.error || topups.error || customers.error || audit.error) throw new Error('Não foi possível carregar a administração.');
@@ -113,7 +114,7 @@ export const getAdminData = createServerFn({ method: 'GET' }).middleware([requir
     try { return await (await driverFor(p)).getAccountInfo(); } catch (e) { return { error: e instanceof Error ? e.message : 'Indisponível' }; }
   };
   const [gsm, p2] = await Promise.all([balance('gsm_global'), balance('provider_2')]);
-  return { allowed: true as const, services: services.data.sort((a, b) => a.category.localeCompare(b.category) || a.title.localeCompare(b.title)), orders: orders.data, topups: topups.data, customers: customers.data, audit: audit.data, gsm, p2, categories: categories.data, syncRuns: syncRuns.data };
+  return { allowed: true as const, services: services.data.sort((a, b) => a.category.localeCompare(b.category) || a.title.localeCompare(b.title)), orders: orders.data, topups: topups.data, customers: customers.data, audit: audit.data, gsm, p2, categories: categories.data, syncRuns: syncRuns.data, walletTotalCents: Number(walletTotal.data ?? 0) };
 });
 export const syncGsmServices = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => z.object({ provider: z.enum(['gsm_global', 'provider_2', 'all']).default('gsm_global') }).parse(input ?? {}))

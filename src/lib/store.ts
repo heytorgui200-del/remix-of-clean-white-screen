@@ -10,7 +10,7 @@ export function catalogSettings(settings: StoreSettings | null): StoreSettings {
   return settings ?? {
     id: 1, pix_key: 'CHAVE-PIX-TESTE', pix_recipient: 'QuebrouFRP (teste)',
     whatsapp: '', telegram: '', demo_mode: true, usd_rate: 6,
-    default_margin_pct: 25, last_sync_at: null, rounding: 'none',
+    default_margin_pct: 30, last_sync_at: null, rounding: 'none', topup_bonus: [{ min_cents: 10000, pct: 3 }, { min_cents: 20000, pct: 5 }],
   };
 }
 export type Wallet = Tables<'wallets'>;
