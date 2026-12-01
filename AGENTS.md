@@ -43,7 +43,7 @@ use the editor.
 - Use CopyValue for delivery clipboard actions and render provider results as plain text; this centralizes error feedback and never invents credential fields from supplier output.
 
 - GSM Global Server Fusion calls live only in gsm-provider.server.ts through the linked connector gateway with direct form parameters and LIST response normalization; dispatch stays in store.dispatch.server.ts and mapping/pricing rules stay pure so credentials remain server-only and provider formats are testable.
-- Sync and price recalculation run as admin-checked DB functions; dispatch uses the privileged client only after the caller is verified and refunds wallet orders on provider failure.
+- Sync and price recalculation run as admin-checked DB functions; dispatch claims a never-submitted wallet order once, refunds only explicit non-acceptance, and quarantines ambiguous failures without retries to avoid duplicate supplier charges.
 - Read full service catalogs through stable paginated ranges in store.server.ts for both public and admin views; single Data API reads silently truncate large supplier catalogs.
 
 - Catalog sync (manual and the 6-hour cron route) lives in catalog-sync.server.ts using the privileged client after caller verification; new supplier services enter inactive, and fields listed in services.locked_fields are never overwritten so admin edits survive syncs.
@@ -61,3 +61,5 @@ use the editor.
 - Automatic PIX is refused while demo_mode is on, because demo orders are never dispatched to suppliers.
 - Service titles are cleaned only for display via displayTitle in service-title.ts; stored titles and original_title stay untouched so syncs and translations keep working.
 - Least privilege: anon has no table or function access; services, categories and store_settings are admin-read only, and getCatalog/checkServiceLive read them with the privileged client and strip cost, margins, supplier ids and rates (publicService/publicSettings) so supplier cost never reaches the browser. New tables/functions get explicit grants (default privileges are revoked).
+- Role checks bind to the caller (or service role); PIX creation uses server-only per-user database leases and rolling attempts because process-local locks cannot coordinate concurrent requests.
+- Wallet ledger entries are immutable and order debits/refunds have unique keys; uncertain supplier submissions require confirmed reconciliation before refunds.

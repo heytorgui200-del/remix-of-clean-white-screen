@@ -4,6 +4,7 @@
  * Ações usadas: accountinfo, imeiservicelist, placeimeiorder, getimeiorder.
  */
 import { categorizeService, inferFields, detectBrand, detectRegion, detectTool, mainCategorySlug, serviceType, type ProviderField } from './gsm-mapping';
+import { providerError } from './provider-errors';
 
 type DhruResponse = { SUCCESS?: Array<Record<string, unknown>>; ERROR?: Array<{ MESSAGE?: string; FULL_DESCRIPTION?: string }> };
 
@@ -16,22 +17,20 @@ async function call(action: string, params?: Record<string, string>): Promise<Re
   if (!gatewayKey || !connectionKey) throw new Error('A conexão com o GSM Global Server não está configurada.');
   const body = new URLSearchParams({ action, ...params });
   const res = await fetch(GATEWAY_URL, {
-    method: 'POST', body, redirect: 'manual',
+    method: 'POST', body, redirect: 'manual', signal: AbortSignal.timeout(30_000),
     headers: {
       'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json',
       Authorization: `Bearer ${gatewayKey}`, 'X-Connection-Api-Key': connectionKey,
     },
   });
   if (!res.ok) {
-    // Preserve the provider error while removing any echoed credentials.
-    const detail = (await res.text()).replaceAll(gatewayKey, '[oculto]').replaceAll(connectionKey, '[oculto]');
-    console.error('GSM Global Server', res.status, detail);
-    throw new Error(`GSM Global Server respondeu ${res.status}: ${detail}`);
+    console.error('GSM Global Server HTTP', res.status);
+    throw new Error('Não foi possível confirmar a resposta do fornecedor.');
   }
   const json = (await res.json()) as DhruResponse;
   if (json.ERROR?.length) {
     const e = json.ERROR[0];
-    throw new Error(`GSM Global Server: ${e?.MESSAGE ?? 'erro'}${e?.FULL_DESCRIPTION ? ` — ${e.FULL_DESCRIPTION}` : ''}`);
+    throw providerError(`${e?.MESSAGE ?? ''} ${e?.FULL_DESCRIPTION ?? ''}`);
   }
   const ok = json.SUCCESS?.[0];
   if (!ok) throw new Error('Resposta inesperada do GSM Global Server.');

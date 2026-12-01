@@ -50,6 +50,13 @@
       "when": 1796088683465,
       "tag": "0006_disable_manual_receipts",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796089372181,
+      "tag": "0007_financial_security_guards",
+      "breakpoints": true
     }
   ]
 }

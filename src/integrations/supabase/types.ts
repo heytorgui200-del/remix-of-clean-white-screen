@@ -207,6 +207,27 @@ export type Database = {
         }
         Relationships: []
       }
+      pix_creation_guards: {
+        Row: {
+          attempts: string[]
+          lease_id: string | null
+          lease_until: string | null
+          user_id: string
+        }
+        Insert: {
+          attempts?: string[]
+          lease_id?: string | null
+          lease_until?: string | null
+          user_id: string
+        }
+        Update: {
+          attempts?: string[]
+          lease_id?: string | null
+          lease_until?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           blocked: boolean
@@ -699,6 +720,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      release_pix_creation: {
+        Args: { _lease_id: string; _user_id: string }
+        Returns: undefined
+      }
       request_topup: {
         Args: { _amount_cents: number }
         Returns: {
@@ -719,6 +744,10 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      reserve_pix_creation: {
+        Args: { _amount: number; _user_id: string }
+        Returns: Json
       }
       review_topup: {
         Args: { _admin_note?: string; _approve: boolean; _topup_id: string }

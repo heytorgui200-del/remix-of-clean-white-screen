@@ -19,7 +19,18 @@ export const createPixCharge = createServerFn({ method: 'POST' }).middleware([re
     const { createPixQr } = await import('./abacatepay.server');
     // O valor e o bônus são decididos aqui no servidor; o navegador só escolhe quanto quer pagar.
     const bonus = topupBonusCents(data.amountCents, parseBonusTiers(settings.topup_bonus));
-    const qr = await createPixQr(data.amountCents, context.userId);
+    const reserved = await supabaseAdmin.rpc('reserve_pix_creation', { _user_id: context.userId, _amount: data.amountCents });
+    if (reserved.error) throw new Error(reserved.error.message);
+    const reservation = z.object({ charge_id: z.string().uuid().optional(), lease_id: z.string().uuid().optional() }).parse(reserved.data);
+    if (reservation.charge_id) {
+      const existing = await supabaseAdmin.from('pix_charges').select('*').eq('id', reservation.charge_id).eq('user_id', context.userId).single();
+      if (existing.error || !existing.data) throw new Error('Não foi possível recuperar o PIX.');
+      return view(existing.data);
+    }
+    const lease = reservation.lease_id;
+    if (!lease) throw new Error('Não foi possível reservar o PIX.');
+    try {
+    const qr = await createPixQr(data.amountCents, lease);
     if (qr.amount !== data.amountCents) throw new Error('Valor do PIX divergente. Tente novamente.');
     const { data: row, error } = await supabaseAdmin.from('pix_charges').insert({
       user_id: context.userId, provider_id: qr.id, amount_cents: qr.amount, bonus_cents: bonus,
@@ -27,13 +38,16 @@ export const createPixCharge = createServerFn({ method: 'POST' }).middleware([re
     }).select('*').single();
     if (error || !row) throw new Error('Não foi possível registrar o PIX.');
     return view(row);
+    } finally {
+      await supabaseAdmin.rpc('release_pix_creation', { _user_id: context.userId, _lease_id: lease });
+    }
   });
 
 export const getPixCharge = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     // Leitura com a sessão do cliente: só o dono enxerga a cobrança.
-    const { data: own } = await context.supabase.from('pix_charges').select('*').eq('id', data.id).maybeSingle();
+    const { data: own } = await context.supabase.from('pix_charges').select('*').eq('id', data.id).eq('user_id', context.userId).maybeSingle();
     if (!own) throw new Error('Cobrança não encontrada.');
     if (own.credited_at || own.status !== 'pendente') return view(own);
     const { settlePixCharge } = await import('./abacatepay.server');

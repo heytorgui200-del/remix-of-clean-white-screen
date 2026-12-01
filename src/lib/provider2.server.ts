@@ -4,6 +4,7 @@
  */
 import { categorizeService, inferFields, detectBrand, detectRegion, detectTool, mainCategorySlug, serviceType, type ProviderField } from './gsm-mapping';
 import type { SyncItem } from './gsm-provider.server';
+import { providerError } from './provider-errors';
 
 type DhruResponse = { SUCCESS?: Array<Record<string, unknown>>; ERROR?: Array<{ MESSAGE?: string; FULL_DESCRIPTION?: string }> };
 const clean = (s: unknown) => String(s ?? '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/[\u2705\ufe0f\u2764]/g, '').replace(/\s+/g, ' ').trim();
@@ -19,12 +20,12 @@ function creds() {
 async function call(action: string, params?: Record<string, string>): Promise<Record<string, unknown>> {
   const { endpoint, key, user } = creds();
   const body = new URLSearchParams({ username: user, apiaccesskey: key, action, requestformat: 'JSON', ...params });
-  const res = await fetch(endpoint, { method: 'POST', body, headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json', 'User-Agent': 'QuebrouFRP/1.0' } });
+  const res = await fetch(endpoint, { method: 'POST', body, redirect: 'manual', signal: AbortSignal.timeout(30_000), headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json', 'User-Agent': 'QuebrouFRP/1.0' } });
   const text = (await res.text()).replaceAll(key, '[oculto]');
-  if (!res.ok) { console.error('Nova API', res.status, text.slice(0, 500)); throw new Error(`Nova API respondeu ${res.status}: ${text.slice(0, 300)}`); }
+  if (!res.ok) { console.error('Nova API HTTP', res.status); throw new Error('Não foi possível confirmar a resposta do fornecedor.'); }
   let json: DhruResponse;
   try { json = JSON.parse(text) as DhruResponse; } catch { throw new Error('Resposta inválida da Nova API.'); }
-  if (json.ERROR?.length) { const e = json.ERROR[0]; throw new Error(`Nova API: ${e?.MESSAGE ?? 'erro'}${e?.FULL_DESCRIPTION ? ` — ${e.FULL_DESCRIPTION}` : ''}`); }
+  if (json.ERROR?.length) { const e = json.ERROR[0]; throw providerError(`${e?.MESSAGE ?? ''} ${e?.FULL_DESCRIPTION ?? ''}`); }
   const ok = json.SUCCESS?.[0];
   if (!ok) throw new Error('Resposta inesperada da Nova API.');
   return ok;

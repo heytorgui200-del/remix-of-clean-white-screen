@@ -1,5 +1,5 @@
 // Chamadas à AbacatePay. Só no servidor: a chave nunca chega ao navegador.
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 
 const BASE = 'https://api.abacatepay.com/v2';
 // Chave pública da AbacatePay usada para assinar o corpo (docs: Segurança dos webhooks). Igual para todas as contas.
@@ -14,10 +14,10 @@ function key() {
 }
 
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const res = await fetch(`${BASE}${path}`, { ...init, headers: { Authorization: `Bearer ${key()}`, 'Content-Type': 'application/json', ...(init.headers ?? {}) } });
+  const res = await fetch(`${BASE}${path}`, { ...init, signal: AbortSignal.timeout(30_000), redirect: 'manual', headers: { Authorization: `Bearer ${key()}`, 'Content-Type': 'application/json', ...(init.headers ?? {}) } });
   const body = (await res.json().catch(() => null)) as { data?: T; error?: unknown } | null;
   if (!res.ok || !body?.data) {
-    console.error('AbacatePay', path, res.status, body?.error);
+    console.error('AbacatePay HTTP', res.status);
     throw new Error('O PIX está indisponível agora. Tente novamente em instantes.');
   }
   return body.data;
@@ -32,8 +32,8 @@ export function checkPixQr(id: string) {
 }
 
 function safeEqual(a: string, b: string) {
-  const A = Buffer.from(a, 'utf8'), B = Buffer.from(b, 'utf8');
-  return A.length === B.length && timingSafeEqual(A, B);
+  const digest = (s: string) => createHash('sha256').update(s, 'utf8').digest();
+  return timingSafeEqual(digest(a), digest(b));
 }
 
 export function webhookSecretOk(received: string) {
@@ -59,6 +59,6 @@ export async function settlePixCharge(providerId: string) {
     return r.data;
   }
   const status = st.status === 'EXPIRED' ? 'expirado' : st.status === 'CANCELLED' ? 'cancelado' : 'pendente';
-  if (status !== charge.status) await supabaseAdmin.from('pix_charges').update({ status }).eq('id', charge.id);
+  if (status !== charge.status) await supabaseAdmin.from('pix_charges').update({ status }).eq('id', charge.id).is('credited_at', null);
   return { ...charge, status };
 }
