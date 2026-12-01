@@ -57,7 +57,7 @@ const privacy: Section[] = [
   { title: 'Dados que coletamos', items: [
     'Cadastro: nome ou apelido, e-mail e senha (guardada de forma criptografada; nunca temos acesso a ela em texto). Se você entrar com o Google, recebemos seu nome e e-mail dessa conta.',
     'Pedidos: o serviço escolhido, os dados que você informa para executá-lo (IMEI, número de série, modelo, usuário da ferramenta), observações e o resultado entregue.',
-    'Carteira: recargas, valores, comprovantes PIX enviados por você e movimentações de saldo. Não guardamos dados de cartão nem senhas bancárias.',
+    'Carteira: recargas PIX (número, data, valor e status) e movimentações de saldo. Não guardamos dados de cartão nem senhas bancárias.',
     'Registros de acesso: endereço IP, data e hora, guardados por no mínimo 6 meses, como exige o Marco Civil da Internet (Lei 12.965/2014).',
   ] },
   { title: 'Para que usamos', items: [
@@ -79,7 +79,7 @@ const privacy: Section[] = [
     'Você pode pedir acesso, correção, portabilidade ou exclusão dos seus dados pelo suporte. Registros que a lei nos obriga a manter (como registros de acesso e de transações) serão guardados pelo prazo legal mesmo após a exclusão da conta.',
   ] },
   { title: 'Segurança', items: [
-    'Comprovantes ficam em armazenamento privado, acessível apenas a você e à administração. Chaves de fornecedores ficam somente no servidor e nunca no navegador.',
+    'Registros de compras e recargas ficam acessíveis apenas a você e à administração. Chaves de fornecedores ficam somente no servidor e nunca no navegador.',
   ] },
 ];
 

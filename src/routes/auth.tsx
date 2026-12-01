@@ -19,7 +19,7 @@ export const Route = createFileRoute('/auth')({
     const redirect = safeReturnPath(input['redirect']);
     return { ...(redirect ? { redirect } : {}), ...(typeof input['service'] === 'string' ? { service: input['service'] } : {}) };
   },
-  head: () => pageHead('Entrar ou criar conta', 'Acesse sua conta QuebrouFRP para acompanhar pedidos, enviar comprovantes e falar com o suporte.'),
+  head: () => pageHead('Entrar ou criar conta', 'Acesse sua conta QuebrouFRP para acompanhar pedidos, ver seu saldo e falar com o suporte.'),
   component: Auth,
 });
 

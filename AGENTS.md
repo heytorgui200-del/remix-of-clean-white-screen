@@ -34,8 +34,7 @@ use the editor.
 - Treat missing catalog settings as a safe demo-mode default without writing during reads; empty remixes must render while genuine query errors remain visible in server logs.
 - Use the database order RPC to snapshot service price and delivery time atomically; client-supplied amounts are never trusted.
 - Keep role membership in the protected role table and verify it on every administrative mutation; no browser value grants administrator access.
-- Store receipts in a private bucket with owner/admin policies and link them through an authenticated RPC; payment evidence must not be public.
-- Keep every customer upload path prefixed with that customer's own id, since the linking RPC accepts a receipt only when its first path segment matches the caller; a different prefix makes the upload useless even when the bucket policy allows it.
+- No payment receipts: manual top-ups, receipt uploads and manual top-up approval are disabled in server functions and DB grants; balance enters only via confirmed AbacatePay PIX, so nothing user-supplied can credit money.
 - Keep provider calls server-only and preserve demonstration mode and payment confirmation before dispatch; connecting a supplier must not enable paid orders.
 - Define visual tokens and reusable layout classes in the global stylesheet; controls use the shared Button component.
 - Mount StoreShell once in the root layout (except the standalone auth screen); leaf routes must not duplicate it so navigation survives every page transition.

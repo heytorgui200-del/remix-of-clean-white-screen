@@ -1,16 +1,14 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useSuspenseQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { RefreshCw, Copy, Check, UploadCloud, ShieldCheck, ArrowLeft, Clock3, FileCheck2, Eye, EyeOff, Download, MessageCircle } from 'lucide-react';
+import { RefreshCw, ArrowLeft, Clock3, FileCheck2, Eye, EyeOff, Download, MessageCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { supabase } from '@/integrations/supabase/client';
-import { useAuth } from '@/components/store/auth-provider';
 import { CopyValue } from '@/components/store/copy-value';
 import { toolInstaller } from '@/lib/checkout-mode';
 import { catalogQuery, orderQuery } from '@/lib/store.queries';
-import { money, pageHead, statusLabels, canSubmitReceipt } from '@/lib/store';
-import { submitReceipt, refreshOrderStatus } from '@/lib/store.functions';
+import { money, pageHead, statusLabels } from '@/lib/store';
+import { refreshOrderStatus } from '@/lib/store.functions';
 
 export const Route = createFileRoute('/_authenticated/pedido/$id')({
   head: () => pageHead('Meu pedido e resultado', 'Acompanhe o atendimento e receba seu resultado ou acesso com segurança na QuebrouFRP.'),
@@ -21,16 +19,9 @@ export const Route = createFileRoute('/_authenticated/pedido/$id')({
 function OrderDetail() {
   const { id } = Route.useParams();
   const { data: order, refetch, isFetching, error: readError } = useSuspenseQuery({ ...orderQuery(id), refetchInterval: 15_000 });
-  const { data: { settings, services } } = useSuspenseQuery(catalogQuery);
-  const { user } = useAuth();
+  const { data: { services } } = useSuspenseQuery(catalogQuery);
   const queryClient = useQueryClient();
-  const fileRef = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [done, setDone] = useState('');
-  const [copied, setCopied] = useState(false);
-  const sendReceipt = useServerFn(submitReceipt);
-  const canSend = canSubmitReceipt(order) && Boolean(user);
   const refreshStatus = useServerFn(refreshOrderStatus);
   const [checking, setChecking] = useState(false);
   const [revealed, setRevealed] = useState(false);
@@ -42,36 +33,6 @@ function OrderDetail() {
     try { if (order.provider_order_id && order.status === 'em_andamento') await refreshStatus({ data: { id: order.id } }); await refetch(); await queryClient.invalidateQueries({ queryKey: ['my-orders'] }); }
     catch (e) { setError(e instanceof Error ? e.message : 'Não foi possível consultar.'); }
     finally { setChecking(false); }
-  }
-
-  async function copyKey() {
-    try { await navigator.clipboard.writeText(settings.pix_key); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { setError('Copie a chave manualmente.'); }
-  }
-
-  async function upload(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setError(''); setDone('');
-    const file = fileRef.current?.files?.[0];
-    if (!file || !user) { setError('Escolha uma imagem ou PDF do comprovante.'); return; }
-    setBusy(true);
-    try {
-      // O caminho precisa começar com o id do cliente: é assim que o comprovante fica só com ele.
-      const safe = file.name.replace(/[^\w.-]/g, '_').slice(-60);
-      const path = `${user.id}/${order.id}-${Date.now()}-${safe}`;
-      const uploaded = await supabase.storage.from('payment-receipts').upload(path, file, { contentType: file.type || 'application/octet-stream', upsert: false });
-      if (uploaded.error) throw uploaded.error;
-      await sendReceipt({ data: { orderId: order.id, path } });
-      await queryClient.invalidateQueries({ queryKey: ['order', order.id] });
-      await queryClient.invalidateQueries({ queryKey: ['my-orders'] });
-      if (fileRef.current) fileRef.current.value = '';
-      setDone('Comprovante enviado. Nossa equipe vai conferir e atualizar o status.');
-    } catch (e) { setError(e instanceof Error ? e.message : 'Não foi possível enviar o comprovante.'); }
-    finally { setBusy(false); }
-  }
-
-  async function openReceipt() {
-    if (!order.receipt_path) return;
-    const { data } = await supabase.storage.from('payment-receipts').createSignedUrl(order.receipt_path, 600);
-    if (data?.signedUrl) window.open(data.signedUrl, '_blank', 'noopener');
   }
 
   return <>
@@ -87,29 +48,7 @@ function OrderDetail() {
         {order.payment_method === 'carteira' ? <div className="payment-section">
           <h2>Pago com saldo da carteira</h2>
           <p>{order.refunded ? 'O valor voltou para sua carteira.' : order.status === 'cancelado' ? 'Pedido cancelado. Consulte a mensagem da equipe.' : order.status === 'concluido' ? 'Atendimento concluído.' : order.provider_order_id ? 'Enviado para processamento. O resultado aparecerá aqui.' : 'Pagamento confirmado. Aguardando processamento.'}</p>
-        </div> : <>
-        <div className="payment-section">
-          <h2>1 · Pague com PIX</h2>
-          <p>Copie a chave, faça o pagamento e depois envie o comprovante abaixo. O serviço começa depois da conferência.</p>
-          <div className="copy-field"><code>{settings.pix_key}</code><Button variant="outline" size="sm" onClick={() => void copyKey()}>{copied ? <Check /> : <Copy />}{copied ? 'Copiado' : 'Copiar'}</Button></div>
-          <p className="text-xs">Favorecido: <strong className="text-foreground">{settings.pix_recipient}</strong></p>
-          {settings.demo_mode && <div className="info-note warning-note mt-3 flex items-start gap-3"><ShieldCheck size={18} className="mt-0.5 shrink-0" /><span>Loja em demonstração: não faça transferências. Esta chave é de teste e não recebe pagamentos.</span></div>}
-        </div>
-
-        <div className="payment-section">
-          <h2>2 · Envie o comprovante</h2>
-          {order.receipt_path && <div className="info-note mb-4 flex items-start gap-3"><FileCheck2 size={18} className="mt-0.5 shrink-0" /><span>Comprovante recebido e em análise. <button type="button" className="underline" onClick={() => void openReceipt()}>Abrir arquivo</button></span></div>}
-          {canSend ? <form onSubmit={upload} className="receipt-upload">
-            <UploadCloud size={26} />
-            <p className="m-0">Anexe a foto ou o PDF do comprovante. O arquivo fica guardado na sua conta.</p>
-            <input ref={fileRef} type="file" accept="image/*,application/pdf" required aria-label="Comprovante de pagamento" />
-            {error && <p role="alert" className="form-error m-0">{error}</p>}
-            {done && <div className="info-note m-0">{done}</div>}
-            <Button type="submit" size="lg" disabled={busy}>{busy ? 'Enviando…' : 'Enviar comprovante'}</Button>
-          </form> : <p>{order.receipt_path ? 'Assim que a equipe confirmar o pagamento, o status muda para em andamento.' : 'Este pedido não aceita novo comprovante no status atual.'}</p>}
-        </div>
-
-        </>}
+        </div> : <div className="payment-section"><h2>Pagamento</h2><p>Pedidos são pagos com o saldo da carteira, confirmado automaticamente. Não precisa enviar comprovante.</p></div>}
         <div className="payment-section">
           <Button variant="outline" size="sm" asChild><Link to="/suporte"><MessageCircle />Preciso de ajuda</Link></Button>
         </div>

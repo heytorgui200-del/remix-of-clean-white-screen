@@ -85,7 +85,6 @@ function Overview({ data, settings, onGo }: { data: AdminData; settings: StoreSe
     { label: 'Vendas hoje', value: money(today.reduce((s, o) => s + o.price_cents, 0)), hint: `${today.length} pedidos` },
     { label: 'Vendas no mês', value: money(month.reduce((s, o) => s + o.price_cents, 0)), hint: `${month.length} pedidos` },
     { label: 'Lucro estimado no mês', value: money(profit) },
-    { label: 'Comprovantes de pedido', value: String(data.orders.filter(o => o.status === 'em_analise').length), go: 'pedidos' },
     { label: 'Recargas a aprovar', value: String(data.topups.filter(t => t.status === 'em_analise').length), go: 'recargas' },
     ...([['Saldo no GSM Global', gsm], ['Saldo na Nova API', data.p2]] as const).map(([label, b]) => ({ label, value: b && 'credit' in b ? `US$ ${b.credit.toFixed(2)}` : 'Indisponível', hint: b && 'credit' in b ? (b.credit < 5 ? 'Abaixo de US$ 5 — recarregue' : 'Conectado') : (b && 'error' in b ? b.error : ''), warn: !b || !('credit' in b) || b.credit < 5 })),
     (() => { const rate = Number(settings.usd_rate); const apis = [gsm, data.p2].reduce((sum, b) => sum + (b && 'credit' in b ? Math.round(b.credit * rate * 100) : 0), 0); const short = apis < data.walletTotalCents; return { label: 'Cobertura de saldo', value: `${money(apis)} / ${money(data.walletTotalCents)}`, hint: short ? `Faltam ${money(data.walletTotalCents - apis)} nas APIs — recarregue` : 'APIs cobrem o saldo dos clientes', warn: short }; })(),
@@ -104,7 +103,7 @@ function OrdersPanel({ orders, customers }: { orders: Order[]; customers: Custom
   const names = useMemo(() => new Map(customers.map(c => [c.id, c.display_name || c.email || ''])), [customers]);
   const term = q.trim().toLowerCase();
   const list = orders.filter(o => (filter === 'todos' || o.status === filter) && (!term || `${o.code} ${o.service_title} ${o.device_info} ${names.get(o.user_id) ?? ''}`.toLowerCase().includes(term)));
-  return <Panel title={`Pedidos (${list.length})`} description="Pedidos pagos com saldo vão sozinhos para a GSMServices. PIX: confira o comprovante e mude para Em andamento.">
+  return <Panel title={`Pedidos (${list.length})`} description="Pedidos pagos com saldo vão sozinhos para a GSMServices. Recargas PIX entram sozinhas na carteira.">
     <div className="flex flex-wrap gap-2 mb-4"><input value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar código, cliente, serviço…" className="text-xs max-w-xs" />
       <select value={filter} onChange={e => setFilter(e.target.value)} className="text-xs w-auto" aria-label="Filtrar status"><option value="todos">Todos</option>{orderStatuses.map(s => <option key={s} value={s}>{statusLabels[s]}</option>)}</select></div>
     {!list.length ? <p className="text-sm text-muted-foreground">Nenhum pedido aqui.</p> : list.map(order => <OrderRow key={order.id} order={order} customer={names.get(order.user_id) ?? ''} />)}
@@ -139,7 +138,6 @@ function OrderRow({ order, customer }: { order: Order; customer: string }) {
         <p className="text-[11px] text-muted-foreground m-0">{customer} · {order.device_info} · {new Date(order.created_at).toLocaleString('pt-BR')}</p>
         {order.provider_result && <p className="text-[11px] m-0 mt-1 break-all"><strong>Resposta:</strong> {order.provider_result}</p>}</div>
       <div className="flex items-center gap-2 flex-wrap">
-        {order.receipt_path && <Button type="button" size="sm" variant="outline" onClick={() => void openReceipt()}>Comprovante</Button>}
         <select aria-label={`Status do pedido ${order.code}`} value={status} onChange={e => setStatus(e.target.value as (typeof orderStatuses)[number])} className="text-xs w-auto">{orderStatuses.map(v => <option key={v} value={v}>{statusLabels[v] ?? v}</option>)}</select>
         <Button type="submit" size="sm" disabled={busy}><Save />Salvar</Button>
       </div>
@@ -500,7 +498,7 @@ function AuditPanel({ audit }: { audit: AuditRow[] }) {
 
 function TopupsPanel({ topups }: { topups: WalletTopup[] }) {
   if (!topups.length) return <Panel title="Recargas" description="Nenhuma recarga solicitada."><p className="text-sm text-muted-foreground">Quando um cliente pedir recarga, ela aparece aqui.</p></Panel>;
-  return <Panel title={`Recargas (${topups.length})`} description="Confira o comprovante e libere o saldo na carteira do cliente.">{topups.map(t => <TopupRow key={t.id} topup={t} />)}</Panel>;
+  return <Panel title={`Recargas (${topups.length})`} description="Histórico das recargas. O saldo entra sozinho quando o PIX é confirmado.">{topups.map(t => <TopupRow key={t.id} topup={t} />)}</Panel>;
 }
 
 function TopupRow({ topup }: { topup: WalletTopup }) {
@@ -523,10 +521,8 @@ function TopupRow({ topup }: { topup: WalletTopup }) {
   }
   return <div className="border-b py-5 grid gap-3">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <div><div className="flex items-center gap-3 flex-wrap"><span className="order-code">{topup.code}</span><span className={`order-status ${topup.status}`}>{topupStatusLabels[topup.status] ?? topup.status}</span></div><h3 className="text-sm font-semibold mt-1 mb-0">{money(topup.amount_cents)}</h3><p className="text-[11px] text-muted-foreground m-0">{new Date(topup.created_at).toLocaleString('pt-BR')}{topup.receipt_path && <> · <button type="button" className="underline" onClick={() => void openReceipt()}>Ver comprovante</button></>}</p></div>
-      {open && <div className="flex gap-2"><Button size="sm" disabled={busy} onClick={() => void decide(true)}>Aprovar</Button><Button size="sm" variant="outline" disabled={busy} onClick={() => void decide(false)}>Recusar</Button></div>}
+      <div><div className="flex items-center gap-3 flex-wrap"><span className="order-code">{topup.code}</span><span className={`order-status ${topup.status}`}>{topupStatusLabels[topup.status] ?? topup.status}</span></div><h3 className="text-sm font-semibold mt-1 mb-0">{money(topup.amount_cents)}</h3><p className="text-[11px] text-muted-foreground m-0">{new Date(topup.created_at).toLocaleString('pt-BR')}</p></div>
     </div>
-    {open && <input value={note} onChange={e => setNote(e.target.value)} maxLength={500} placeholder="Observação ao cliente (opcional)" className="text-xs" />}
     {message && <p className="text-[11px] text-primary m-0">{message}</p>}
   </div>;
 }

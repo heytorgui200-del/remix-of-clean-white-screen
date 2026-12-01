@@ -53,23 +53,20 @@ export const getMyWallet = createServerFn({ method: 'GET' }).middleware([require
 });
 export const requestTopup = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => topupSchema.parse(input)).handler(async ({ data, context }) => {
-    const result = await context.supabase.rpc('request_topup', { _amount_cents: data.amountCents });
-    if (result.error) throw new Error(result.error.message || 'Não foi possível criar a recarga.');
-    return result.data;
+    void data; void context;
+    throw new Error('Recarga manual desativada. Use o PIX automático.');
   });
 export const submitTopupReceipt = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => z.object({ topupId: z.string().uuid(), path: z.string().min(10).max(300) }).parse(input)).handler(async ({ data, context }) => {
-    const { error } = await context.supabase.rpc('submit_topup_receipt', { _topup_id: data.topupId, _path: data.path });
-    if (error) throw new Error('Não foi possível vincular o comprovante da recarga.');
-    return { success: true };
+    void data; void context;
+    throw new Error('Comprovante não é mais necessário: o PIX é confirmado automaticamente.');
   });
 export const reviewTopup = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => z.object({ topupId: z.string().uuid(), approve: z.boolean(), adminNote: z.string().trim().max(500) }).parse(input)).handler(async ({ data, context }) => {
     const role = await context.supabase.rpc('has_role', { _user_id: context.userId, _role: 'admin' });
     if (!role.data) throw new Error('Acesso restrito ao administrador.');
-    const result = await context.supabase.rpc('review_topup', { _topup_id: data.topupId, _approve: data.approve, _admin_note: data.adminNote });
-    if (result.error) throw new Error(result.error.message || 'Não foi possível analisar a recarga.');
-    return result.data;
+    void data;
+    throw new Error('Aprovação manual desativada: o saldo entra só pela confirmação do PIX.');
   });
 export const getMyOrders = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   const { data, error } = await context.supabase.from('orders').select('*').eq('user_id', context.userId).order('created_at', { ascending: false }).limit(100);
@@ -84,9 +81,8 @@ export const getOrder = createServerFn({ method: 'GET' }).middleware([requireSup
   });
 export const submitReceipt = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => z.object({ orderId: z.string().uuid(), path: z.string().min(10).max(300) }).parse(input)).handler(async ({ data, context }) => {
-    const { error } = await context.supabase.rpc('submit_receipt', { _order_id: data.orderId, _path: data.path });
-    if (error) throw new Error('Não foi possível vincular o comprovante ao pedido.');
-    return { success: true };
+    void data; void context;
+    throw new Error('Comprovante não é mais necessário: o PIX é confirmado automaticamente.');
   });
 async function requireAdmin(context: { supabase: { rpc: (...a: never[]) => unknown }; userId: string }) {
   const role = await (context.supabase as unknown as { rpc: (n: string, a: object) => Promise<{ data: unknown }> }).rpc('has_role', { _user_id: context.userId, _role: 'admin' });

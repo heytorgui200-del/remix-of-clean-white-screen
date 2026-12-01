@@ -1,17 +1,15 @@
-import { useMemo, useRef, useState, type FormEvent } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useSuspenseQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { Wallet, Copy, Check, UploadCloud, ArrowLeft, ArrowDownLeft, ArrowUpRight, RotateCcw, Clock, QrCode, Sparkles, RefreshCw } from 'lucide-react';
+import { Wallet, ArrowLeft, ArrowDownLeft, ArrowUpRight, RotateCcw, Clock, QrCode, Sparkles, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
-import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/components/store/auth-provider';
 import { catalogQuery, myWalletQuery } from '@/lib/store.queries';
-import { requestTopup, submitTopupReceipt } from '@/lib/store.functions';
 import { PixCharge } from '@/components/store/pix-charge';
 import { buildTimeline, favoriteService, parseBonusTiers, rentalsFor, reservedCents, suggestedPreset, topupBonusCents, type TimelineKind, type WalletOrder } from '@/lib/wallet-rules';
-import { canSubmitTopupReceipt, money, pageHead, topupSchema, type WalletTopup } from '@/lib/store';
+import { money, pageHead, topupSchema, type WalletTopup } from '@/lib/store';
 
 const presets = [2000, 5000, 10000, 20000];
 const filters: { key: 'tudo' | TimelineKind; label: string }[] = [{ key: 'tudo', label: 'Tudo' }, { key: 'recarga', label: 'Recargas' }, { key: 'compra', label: 'Compras' }, { key: 'estorno', label: 'Estornos' }];
@@ -56,7 +54,7 @@ function WalletPage() {
   const [pixKey, setPixKey] = useState(0);
   const [filter, setFilter] = useState<'tudo' | TimelineKind>('tudo');
   const rechargeRef = useRef<HTMLDivElement>(null);
-  const pendingManual = wallet.topups.filter(canSubmitTopupReceipt);
+  const pendingManual: WalletTopup[] = [];
   const orderById = useMemo(() => new Map(orders.map(o => [o.id, o])), [orders]);
   const timeline = useMemo(() => buildTimeline(wallet.transactions, pendingManual.map(t => ({ id: t.id, amount_cents: t.amount_cents, label: `Recarga ${t.code} aguardando pagamento`, created_at: t.created_at }))), [wallet.transactions, pendingManual]);
   const shown = filter === 'tudo' ? timeline : timeline.filter(i => i.kind === filter || (filter === 'recarga' && i.kind === 'pendente'));
@@ -83,9 +81,7 @@ function WalletPage() {
       <button type="button" className={`amount-other${picked === 'outro' ? ' on' : ''}`} aria-expanded={picked === 'outro'} onClick={() => setPicked('outro')}>Outro valor</button>
       {picked === 'outro' && <div className="form-field"><label htmlFor="amount">Quanto você quer colocar (R$)</label><input id="amount" inputMode="decimal" autoFocus placeholder="Ex.: 35" value={other} onChange={e => setOther(e.target.value)} />{other && !validAmount && <span className="form-error">Escolha entre R$ 5,00 e R$ 10.000,00.</span>}</div>}
       <Button type="button" size="lg" className="w-full wallet-cta" disabled={!validAmount} onClick={() => { setPixKey(k => k + 1); setSheet(true); }}><QrCode />Gerar PIX · {validAmount ? money(amountCents) : 'R$ —'}</Button>
-      <details className="pix-help"><summary>Problemas com o PIX?</summary><ManualTopup amountCents={validAmount ? amountCents : 0} onDone={refresh} />
-        {pendingManual.map(t => <PendingTopup key={t.id} topup={t} pixKey={settings.pix_key} recipient={settings.pix_recipient} onDone={refresh} />)}
-      </details>
+      <p className="text-xs text-muted-foreground m-0">O saldo entra sozinho assim que o PIX é confirmado. Não precisa enviar comprovante.</p>
     </div>
 
     <div className="wallet-history">
@@ -113,54 +109,3 @@ function WalletPage() {
   </section>;
 }
 
-function ManualTopup({ amountCents, onDone }: { amountCents: number; onDone: () => Promise<void> }) {
-  const create = useServerFn(requestTopup);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  async function submit(e: FormEvent) {
-    e.preventDefault(); setError('');
-    const parsed = topupSchema.safeParse({ amountCents });
-    if (!parsed.success) { setError(parsed.error.issues[0]?.message ?? 'Valor inválido.'); return; }
-    setBusy(true);
-    try { await create({ data: parsed.data }); await onDone(); }
-    catch (err) { setError(err instanceof Error ? err.message : 'Não foi possível criar a recarga.'); }
-    finally { setBusy(false); }
-  }
-  return <form className="form-stack mt-3" onSubmit={submit}>
-    <p className="text-xs text-muted-foreground m-0">Use só se o PIX automático estiver fora do ar. O saldo entra depois que a loja confere o comprovante.</p>
-    {error && <p role="alert" className="form-error m-0">{error}</p>}
-    <Button type="submit" variant="outline" disabled={busy || !amountCents}>{busy ? 'Gerando…' : `Pagar com comprovante (manual) · ${amountCents ? money(amountCents) : '—'}`}</Button>
-  </form>;
-}
-
-function PendingTopup({ topup, pixKey, recipient, onDone }: { topup: WalletTopup; pixKey: string; recipient: string; onDone: () => Promise<void> }) {
-  const { user } = useAuth();
-  const fileRef = useRef<HTMLInputElement>(null);
-  const send = useServerFn(submitTopupReceipt);
-  const [copied, setCopied] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  async function upload(e: FormEvent) {
-    e.preventDefault(); setError('');
-    const file = fileRef.current?.files?.[0];
-    if (!file || !user) { setError('Escolha a imagem ou PDF do comprovante.'); return; }
-    setBusy(true);
-    try {
-      const safe = file.name.replace(/[^\w.-]/g, '_').slice(-60);
-      const path = `${user.id}/recarga-${topup.id}-${Date.now()}-${safe}`;
-      const up = await supabase.storage.from('payment-receipts').upload(path, file, { contentType: file.type || 'application/octet-stream', upsert: false });
-      if (up.error) throw up.error;
-      await send({ data: { topupId: topup.id, path } });
-      await onDone();
-    } catch (err) { setError(err instanceof Error ? err.message : 'Não foi possível enviar.'); }
-    finally { setBusy(false); }
-  }
-  return <form className="wallet-card form-stack" onSubmit={upload}>
-    <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-bold m-0">Pague {money(topup.amount_cents)}</h2><span className="order-code">{topup.code}</span></div>
-    <div className="copy-field m-0"><code>{pixKey}</code><Button type="button" variant="outline" size="sm" onClick={() => { void navigator.clipboard.writeText(pixKey).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); }); }}>{copied ? <Check /> : <Copy />}{copied ? 'Copiado' : 'Copiar'}</Button></div>
-    <p className="text-xs text-muted-foreground m-0">Favorecido: <strong className="text-foreground">{recipient}</strong></p>
-    <div className="receipt-upload"><UploadCloud size={22} /><input ref={fileRef} type="file" accept="image/*,application/pdf" required aria-label="Comprovante da recarga" /></div>
-    {error && <p role="alert" className="form-error m-0">{error}</p>}
-    <Button type="submit" disabled={busy}>{busy ? 'Enviando…' : 'Enviar comprovante'}</Button>
-  </form>;
-}

@@ -43,6 +43,13 @@
       "when": 1796088133179,
       "tag": "0005_least_privilege_lockdown",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796088683465,
+      "tag": "0006_disable_manual_receipts",
+      "breakpoints": true
     }
   ]
 }
