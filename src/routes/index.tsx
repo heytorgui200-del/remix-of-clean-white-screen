@@ -175,9 +175,8 @@ function CatalogCard({ service, onOpen }: { service: Service; onOpen: () => void
   return <Button variant="ghost" type="button" className="catalog-card" onClick={onOpen} aria-label={`${service.title} — ${money(service.price_cents)}`}>
     <span className={`catalog-thumb ${tones[service.category] ?? ''}`}><ServiceThumb service={service} /><span className="catalog-thumb-tag">{service.category}</span></span>
     <span className="catalog-card-body">
-      <span className="catalog-card-group">{profileOf(service)?.sub ?? (service.subcategory || service.group_name || service.brand)}</span>
       <span className="catalog-card-title">{service.title}{service.featured && <BadgeCheck size={14} className="catalog-verified" />}</span>
-      <span className="catalog-card-meta"><Clock3 size={11} />{service.delivery_time}{service.region === 'Brasil' && <span className="category-label">Brasil</span>}{profileOf(service) && <span className="level-tag" data-tech={profileOf(service)?.tech}>{profileOf(service)?.tech ? 'Técnico' : 'Fácil'}</span>}</span>
+      <span className="catalog-card-meta"><Clock3 size={11} />{service.delivery_time}{service.region === 'Brasil' ? <span className="category-label">Brasil</span> : profileOf(service) ? <span className="level-tag" data-tech={profileOf(service)?.tech}>{profileOf(service)?.tech ? 'Técnico' : 'Fácil'}</span> : null}</span>
       <span className="catalog-card-foot"><span className="catalog-card-price">{money(service.price_cents)}</span><span className="cart-btn" aria-hidden><ShoppingCart size={15} /></span></span>
     </span>
   </Button>;

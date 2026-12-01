@@ -770,3 +770,24 @@ input[type=checkbox] { min-height: 18px; min-width: 18px; }
 .site-footer .footer-bottom p { margin:0; }
 .footer-demo { font-size:11px; font-weight:600; padding:3px 10px; border-radius:999px; background:var(--accent); color:var(--accent-foreground); }
 .load-more .button, .load-more button { width:100%; max-width:420px; height:46px; font-weight:600; }
+
+/* Cards maiores e animados */
+.catalog-card { transition: transform .25s cubic-bezier(.2,.8,.2,1), box-shadow .25s; animation: card-in .45s ease both; }
+.catalog-card:hover, .catalog-card:active { transform: translateY(-3px); box-shadow: 0 14px 30px -16px color-mix(in oklab, var(--primary) 45%, transparent); }
+.catalog-card .catalog-thumb { aspect-ratio: 4/3; min-height: 120px; overflow: hidden; }
+.catalog-card .catalog-thumb img, .catalog-card .catalog-thumb svg { transition: transform .4s cubic-bezier(.2,.8,.2,1); }
+.catalog-card .catalog-thumb img { width: 62%; height: 62%; object-fit: contain; }
+.catalog-card:hover .catalog-thumb img, .catalog-card:hover .catalog-thumb svg, .catalog-card:active .catalog-thumb img { transform: scale(1.1) rotate(-2deg); }
+@keyframes card-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+/* Compra minimalista */
+.sheet-hero { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 14px; align-items: center; }
+.sheet-thumb-lg { width: 72px !important; height: 72px !important; border-radius: 18px; }
+.sheet-hero .sheet-title { font-size: 17px; line-height: 1.25; }
+.sheet-hero .sheet-meta { display: flex; align-items: center; gap: 5px; margin-top: 4px; font-size: 12px; }
+.sheet-price-big { display: block; margin-top: 6px; font-size: 24px; font-weight: 800; color: var(--primary); letter-spacing: -.02em; }
+@media (prefers-reduced-motion: reduce) { .catalog-card, .catalog-card * { animation: none !important; transition: none !important; } }
+.catalog-card .catalog-thumb { height: auto; flex-direction: column; justify-content: center; align-items: center; padding: 16px 10px; gap: 8px; }
+.catalog-card .catalog-monogram { font-size: 30px; font-weight: 800; letter-spacing: -.03em; transition: transform .4s cubic-bezier(.2,.8,.2,1); }
+.catalog-card:hover .catalog-monogram, .catalog-card:active .catalog-monogram { transform: scale(1.12) rotate(-3deg); }
+.catalog-card .catalog-thumb-tag { font-size: 10px; text-transform: uppercase; letter-spacing: .06em; }
+body[data-scroll-locked] .app-dock { display: none; }
