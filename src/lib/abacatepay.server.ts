@@ -1,7 +1,7 @@
 // Chamadas à AbacatePay. Só no servidor: a chave nunca chega ao navegador.
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
-const BASE = 'https://api.abacatepay.com/v1';
+const BASE = 'https://api.abacatepay.com/v2';
 // Chave pública da AbacatePay usada para assinar o corpo (docs: Segurança dos webhooks). Igual para todas as contas.
 const ABACATEPAY_PUBLIC_KEY = 't9dXRhHHo3yDEj5pVDYz0frf7q6bMKyMRmxxCPIPp3RCplBfXRxqlC6ZpiWmOqj4L63qEaeUOtrCI8P0VMUgo6iIga2ri9ogaHFs0WIIywSMg0q7RmBfybe1E5XJcfC4IW3alNqym0tXoAKkzvfEjZxV6bE0oG2zJrNNYmUCKZyV0KZ3JS8Votf9EAWWYdiDkMkpbMdPggfh1EqHlVkMiTady6jOR3hyzGEHrIz2Ret0xHKMbiqkr9HS1JhNHDX9';
 
@@ -24,11 +24,11 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 export function createPixQr(amountCents: number, externalId: string) {
-  return call<PixQr>('/pixQrCode/create', { method: 'POST', body: JSON.stringify({ amount: amountCents, expiresIn: 3600, description: 'Recarga QuebrouFRP', metadata: { externalId } }) });
+  return call<PixQr>('/transparents/create', { method: 'POST', body: JSON.stringify({ method: 'PIX', data: { amount: amountCents, expiresIn: 3600, description: 'Recarga QuebrouFRP', metadata: { externalId } } }) });
 }
 
 export function checkPixQr(id: string) {
-  return call<{ status: string; expiresAt?: string }>(`/pixQrCode/check?id=${encodeURIComponent(id)}`);
+  return call<{ status: string; expiresAt?: string }>(`/transparents/check?id=${encodeURIComponent(id)}`);
 }
 
 function safeEqual(a: string, b: string) {

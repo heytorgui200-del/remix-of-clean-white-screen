@@ -57,6 +57,6 @@ use the editor.
 - Admin services table becomes cards on mobile purely via CSS (.admin-services) to avoid SSR mismatch.
 - serviceFields: API-provided fields win; otherwise rentals ask nothing (access is delivered on the order page), credits ask the tool account, the rest ask IMEI/serial.
 
-- PIX top-ups go only through AbacatePay in abacatepay.server.ts; the wallet is credited solely by the service-role credit_pix_charge RPC after the provider's /pixQrCode/check reports PAID (from the verified webhook or owner polling), so a forged request can never add balance.
+- PIX top-ups go only through AbacatePay in abacatepay.server.ts; the wallet is credited solely by the service-role credit_pix_charge RPC after the provider v2 /transparents/check reports PAID (from the verified webhook or owner polling), so a forged request can never add balance.
 - Top-up bonus tiers live in store_settings.topup_bonus and are computed server-side by wallet-rules.ts when the charge is created; the stored bonus_cents is what gets credited.
 - Automatic PIX is refused while demo_mode is on, because demo orders are never dispatched to suppliers.
