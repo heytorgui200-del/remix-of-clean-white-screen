@@ -82,13 +82,22 @@ export function StoreShell({ children }: { children: ReactNode }) {
     <Dialog open={searchOpen} onOpenChange={setSearchOpen}><DialogContent className="dock-search-dialog"><DialogTitle>Buscar serviço</DialogTitle><DialogDescription>Ferramenta, marca ou sigla</DialogDescription><form onSubmit={e => { submitTopSearch(e); setSearchOpen(false); }} role="search"><input value={topQuery} onChange={e => setTopQuery(e.target.value)} placeholder="UnlockTool, FRP, MDM…" aria-label="O que você procura?" /><Button type="submit" size="icon" aria-label="Buscar"><Search /></Button></form></DialogContent></Dialog>
     <footer className="site-footer">
       <div className="site-container">
-        <div className="footer-main">
-          <div><Brand /><p>Aluguel de ferramentas e serviços GSM. Recarregue via PIX e compre com saldo.</p></div>
-          <nav className="footer-links" aria-label="Rodapé"><Link to="/">Loja</Link><Link to="/carteira">Carteira</Link><Link to="/como-funciona">Como funciona</Link><Link to="/suporte">Suporte</Link><Link to="/termos">Termos de Uso</Link><Link to="/privacidade">Privacidade</Link><Link to="/admin">{isAdmin ? 'Administração' : 'Área administrativa'}</Link></nav>
+        <div className="footer-top">
+          <div className="footer-brand"><Brand /><p>Aluguel de ferramentas e serviços GSM. Recarregue via PIX e compre com saldo.</p></div>
+          <Button asChild variant="outline" size="sm"><Link to="/suporte">Falar com suporte</Link></Button>
         </div>
+        <div className="footer-cols">
+          <nav aria-label="Loja"><h3>Loja</h3><Link to="/">Início</Link><Link to="/carteira">Carteira</Link><Link to="/como-funciona">Como funciona</Link><Link to="/suporte">Suporte</Link>{isAdmin && <Link to="/admin">Administração</Link>}</nav>
+          <nav aria-label="Legal"><h3>Legal</h3><Link to="/termos">Termos de Uso</Link><Link to="/privacidade">Privacidade</Link></nav>
+        </div>
+        <ul className="footer-badges">
+          <li><Zap size={14} />PIX e Carteira</li>
+          <li><ShieldCheck size={14} />Para técnicos +18</li>
+          <li><Package size={14} />Entrega no site</li>
+        </ul>
         <div className="footer-bottom">
-          <p>© 2026 QuebrouFRP. {settings.demo_mode ? 'Ambiente de demonstração — valores de teste.' : 'Todos os direitos reservados.'}</p>
-          <span className="flex items-center gap-2"><ShieldCheck size={12} />Plataforma para técnicos +18 · proibido aparelho de origem ilícita<span className="mx-1">·</span><Zap size={12} className="text-primary" />PIX e Carteira</span>
+          <p>© 2026 QuebrouFRP</p>
+          {settings.demo_mode && <span className="footer-demo">Modo teste</span>}
         </div>
       </div>
     </footer>

@@ -154,7 +154,7 @@ function StoreHome() {
         : view === 'grid' ? <div className="catalog-grid">{shown.map(s => <CatalogCard key={s.id} service={s} onOpen={() => setFilter({ ...noModo, q: query, service: s.id })} />)}</div>
         : <div className="catalog-list">{shown.map(s => <Button variant="ghost" type="button" key={s.id} className="catalog-list-row" onClick={() => setFilter({ ...noModo, q: query, service: s.id })}><span className="catalog-list-thumb" aria-hidden><ServiceThumb service={s} /></span><span className="catalog-list-content"><span className="catalog-list-title">{s.title}</span><span className="catalog-list-meta">{s.subcategory || s.category} · {s.delivery_time}</span></span><span className="catalog-list-price"><strong>{money(s.price_cents)}</strong><ChevronRight size={16} /></span></Button>)}</div>}
       {list.length > limit && <div className="load-more"><Button variant="outline" onClick={() => setLimit(limit + 48)}>Mostrar mais ({list.length - limit})</Button></div>}
-      {settings.demo_mode && <div className="info-note warning-note mt-6">Loja em demonstração: preços e chave PIX são de teste. Nenhum valor é cobrado de verdade.</div>}
+      {settings.demo_mode && <p className="mt-6 text-center text-xs text-muted-foreground">Loja em demonstração · preços e PIX de teste</p>}
     </section>
 
     <Dialog open={assistantOpen} onOpenChange={open => { if (!open) setFilter(noModo); }}>
