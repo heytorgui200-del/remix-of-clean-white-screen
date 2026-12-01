@@ -41,13 +41,14 @@ export const refreshOrderStatus = createServerFn({ method: 'POST' }).middleware(
     return { success: true };
   });
 export const getMyWallet = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
-  const [wallet, topups, transactions] = await Promise.all([
+  const [wallet, topups, transactions, orders] = await Promise.all([
     context.supabase.from('wallets').select('*').eq('user_id', context.userId).maybeSingle(),
     context.supabase.from('wallet_topups').select('*').eq('user_id', context.userId).order('created_at', { ascending: false }).limit(50),
     context.supabase.from('wallet_transactions').select('*').eq('user_id', context.userId).order('created_at', { ascending: false }).limit(100),
+    context.supabase.from('orders').select('id, service_id, service_title, status, price_cents, created_at, provider_fields, refunded').eq('user_id', context.userId).order('created_at', { ascending: false }).limit(100),
   ]);
   if (wallet.error || topups.error || transactions.error) throw new Error('Não foi possível carregar sua carteira.');
-  return { balance_cents: wallet.data?.balance_cents ?? 0, topups: topups.data, transactions: transactions.data };
+  return { balance_cents: wallet.data?.balance_cents ?? 0, topups: topups.data, transactions: transactions.data, orders: orders.data ?? [] };
 });
 export const requestTopup = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => topupSchema.parse(input)).handler(async ({ data, context }) => {
