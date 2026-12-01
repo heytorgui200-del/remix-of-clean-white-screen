@@ -8,6 +8,10 @@ O site ainda pede comprovante em vários lugares, mas a recarga já é confirmad
 - **Textos do site** (Como funciona, Perguntas frequentes, Suporte, tela de entrar, Privacidade): trocam "envie o comprovante" por "pague o PIX e o saldo entra na hora".
 - O texto dos Termos sobre o cliente guardar prova de que o aparelho é dele **fica** (isso é proteção jurídica, não comprovante de pagamento).
 
+## Registro na conta do cliente
+- Cada recarga PIX e cada compra ficam registradas automaticamente no histórico da conta: número da compra (código QFRP), data, valor, serviço e status.
+- Nenhuma ação do cliente é necessária para confirmar: a AbacatePay avisa o sistema e o saldo entra sozinho.
+
 ## O que muda no painel ADM
 - Sai o atalho "Comprovantes de pedido" e o botão "Ver comprovante".
 - Aba Recargas vira só consulta (histórico das recargas PIX automáticas), sem botão de liberar saldo na mão.
