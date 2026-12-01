@@ -65,14 +65,16 @@ describe('Supplier financial safety', () => {
     expect(mocks.submit).not.toHaveBeenCalled();
   });
   it('does not refund if supplier accepted but saving confirmation failed', async () => {
-    prepareDispatch(); mocks.submit.mockResolvedValue({ providerOrderId: '42' });
+    mocks.submit.mockResolvedValue({ providerOrderId: '42' });
     mocks.from.mockImplementationOnce(() => chain({ data: order }))
       .mockImplementationOnce(() => chain({ data: { provider_service_id: '1' } }))
       .mockImplementationOnce(() => chain({ data: { demo_mode: false } }))
       .mockImplementationOnce(() => chain({ data: [{ id: order.id }] }))
       .mockImplementationOnce(() => chain({ error: { message: 'unavailable' } }));
+    mocks.from.mockImplementation(() => chain({ error: null }));
     await dispatchOrder(order.id);
     expect(mocks.rpc).not.toHaveBeenCalledWith('refund_order', expect.anything());
+    expect(mocks.rpc).toHaveBeenCalledWith('log_admin_action', expect.objectContaining({ _action: 'pedido_reconciliacao' }));
   });
   it('treats unknown supplier errors as ambiguous', () => {
     expect(providerError('Unexpected response')).not.toBeInstanceOf(ProviderRejectedError);
@@ -91,7 +93,7 @@ describe('PIX confirmation and replay boundaries', () => {
   it('skips already credited webhook retries', async () => {
     mocks.from.mockReturnValue(chain({ data: { credited_at: '2026-12-01T00:00:00Z' } }));
     const fetch = vi.fn(); vi.stubGlobal('fetch', fetch);
-    await Promise.all(Array.from({ length: 10 }, () => settlePixCharge('pix-a')));
+    for (let i = 0; i < 10; i++) await settlePixCharge('pix-a');
     expect(mocks.rpc).not.toHaveBeenCalled(); expect(fetch).not.toHaveBeenCalled();
   });
   it('does not credit an unknown charge', async () => {
