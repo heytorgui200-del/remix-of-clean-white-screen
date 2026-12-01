@@ -5,8 +5,9 @@ import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { orderSchema, topupSchema, serviceSchema, settingsSchema, orderStatuses, catalogSettings } from './store';
 
 export const getCatalog = createServerFn({ method: 'GET' }).handler(async () => {
-  const { publicStoreClient, readAllServices, withGuide } = await import('./store.server');
-  const db = publicStoreClient();
+  // Leitura privilegiada só no servidor; custo, margem e dados internos são removidos antes de sair.
+  const { readAllServices, withGuide, publicService, publicSettings } = await import('./store.server');
+  const { supabaseAdmin: db } = await import('@/integrations/supabase/client.server');
   const [services, settings] = await Promise.all([
     readAllServices(db, true),
     db.from('store_settings').select('*').eq('id', 1).maybeSingle(),
@@ -16,7 +17,7 @@ export const getCatalog = createServerFn({ method: 'GET' }).handler(async () => 
     console.error('Catalog read failed', { services: services.error, settings: settings.error });
     throw new Error('Não foi possível carregar o catálogo. Tente novamente.');
   }
-  return { services: withGuide(services.data), settings: catalogSettings(settings.data), categories: categories.data ?? [] };
+  return { services: withGuide(services.data).map(publicService), settings: publicSettings(catalogSettings(settings.data)), categories: categories.data ?? [] };
 });
 export const placeOrder = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => orderSchema.parse(input)).handler(async ({ data, context }) => {
@@ -93,7 +94,7 @@ async function requireAdmin(context: { supabase: { rpc: (...a: never[]) => unkno
 }
 export const getAdminData = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   const role = await context.supabase.rpc('has_role', { _user_id: context.userId, _role: 'admin' });
-  if (!role.data) return { allowed: false as const, services: [], orders: [], topups: [], customers: [], audit: [], gsm: null, p2: null, categories: [], syncRuns: [], walletTotalCents: 0 };
+  if (!role.data) return { allowed: false as const, settings: null, services: [], orders: [], topups: [], customers: [], audit: [], gsm: null, p2: null, categories: [], syncRuns: [], walletTotalCents: 0 };
   const { readAllServices } = await import('./store.server');
   const [services, orders, topups, customers, audit] = await Promise.all([
     readAllServices(context.supabase),
@@ -107,6 +108,7 @@ export const getAdminData = createServerFn({ method: 'GET' }).middleware([requir
     context.supabase.from('sync_runs').select('*').order('started_at', { ascending: false }).limit(10),
     context.supabase.rpc('admin_wallet_total'),
   ]);
+  const fullSettings = await context.supabase.from('store_settings').select('*').eq('id', 1).maybeSingle();
   if (categories.error || syncRuns.error) throw new Error('Não foi possível carregar a administração.');
   if (services.error || orders.error || topups.error || customers.error || audit.error) throw new Error('Não foi possível carregar a administração.');
   type Balance = { credit: number; currency: string } | { error: string } | null;
@@ -115,7 +117,7 @@ export const getAdminData = createServerFn({ method: 'GET' }).middleware([requir
     try { return await (await driverFor(p)).getAccountInfo(); } catch (e) { return { error: e instanceof Error ? e.message : 'Indisponível' }; }
   };
   const [gsm, p2] = await Promise.all([balance('gsm_global'), balance('provider_2')]);
-  return { allowed: true as const, services: services.data.sort((a, b) => a.category.localeCompare(b.category) || a.title.localeCompare(b.title)), orders: orders.data, topups: topups.data, customers: customers.data, audit: audit.data, gsm, p2, categories: categories.data, syncRuns: syncRuns.data, walletTotalCents: Number(walletTotal.data ?? 0) };
+  return { allowed: true as const, services: services.data.sort((a, b) => a.category.localeCompare(b.category) || a.title.localeCompare(b.title)), orders: orders.data, topups: topups.data, customers: customers.data, audit: audit.data, gsm, p2, categories: categories.data, syncRuns: syncRuns.data, walletTotalCents: Number(walletTotal.data ?? 0), settings: catalogSettings(fullSettings.data) };
 });
 export const syncGsmServices = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => z.object({ provider: z.enum(['gsm_global', 'provider_2', 'all']).default('gsm_global') }).parse(input ?? {}))
@@ -269,10 +271,8 @@ export const saveSettings = createServerFn({ method: 'POST' }).middleware([requi
 export const checkServiceLive = createServerFn({ method: 'POST' })
   .inputValidator((d: unknown) => z.object({ serviceId: z.string().uuid() }).parse(d))
   .handler(async ({ data }) => {
-    const { createClient } = await import('@supabase/supabase-js');
-    const key = process.env['SUPABASE_PUBLISHABLE_KEY']!;
-    const sb = createClient(process.env['SUPABASE_URL']!, key, { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: (input, init) => { const h = new Headers(init?.headers); if (key.startsWith('sb_') && h.get('Authorization') === `Bearer ${key}`) h.delete('Authorization'); h.set('apikey', key); return fetch(input, { ...init, headers: h }); } } });
-    const { data: svc } = await sb.from('services').select('provider_service_id, cost_usd, provider').eq('id', data.serviceId).maybeSingle();
+    const { supabaseAdmin: sb } = await import('@/integrations/supabase/client.server');
+    const { data: svc } = await sb.from('services').select('provider_service_id, cost_usd, provider').eq('id', data.serviceId).eq('active', true).maybeSingle();
     if (!svc?.provider_service_id) return { status: 'ok' as const };
     try {
       const { driverFor } = await import('./providers.server');

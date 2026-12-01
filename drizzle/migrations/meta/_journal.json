@@ -36,6 +36,13 @@
       "when": 1796084431222,
       "tag": "0004_migration",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796088133179,
+      "tag": "0005_least_privilege_lockdown",
+      "breakpoints": true
     }
   ]
 }

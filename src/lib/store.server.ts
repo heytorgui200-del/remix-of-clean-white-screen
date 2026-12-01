@@ -37,3 +37,12 @@ const gm = guideMap as unknown as { brands: string[]; map: Record<string, [numbe
 export function withGuide<T extends { provider_service_id: string | null }>(rows: T[]) {
   return rows.map(r => { const g = r.provider_service_id ? gm.map[r.provider_service_id] : undefined; return g ? { ...r, guide: g[0], gbrand: gm.brands[g[1]] ?? '', glow: g[2] === 1 } : { ...r, guide: null, gbrand: '', glow: false }; });
 }
+
+// O que o navegador pode ver de um serviço: sem custo, margens, IDs do fornecedor nem dados de sincronização.
+export function publicService<T extends Database['public']['Tables']['services']['Row']>(r: T): T {
+  return { ...r, cost_usd: null, margin_pct: null, manual_price_cents: null, locked_fields: [], provider_service_id: null, provider_type: null, provider: '', synced_at: null, translated_at: null, original_description: null };
+}
+// Configurações públicas: sem cotação, margem e arredondamento.
+export function publicSettings<T extends { usd_rate: number; default_margin_pct: number; rounding: string }>(s: T): T {
+  return { ...s, usd_rate: 0, default_margin_pct: 0, rounding: 'none' };
+}

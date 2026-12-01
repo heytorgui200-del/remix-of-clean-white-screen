@@ -61,3 +61,4 @@ use the editor.
 - Top-up bonus tiers live in store_settings.topup_bonus and are computed server-side by wallet-rules.ts when the charge is created; the stored bonus_cents is what gets credited.
 - Automatic PIX is refused while demo_mode is on, because demo orders are never dispatched to suppliers.
 - Service titles are cleaned only for display via displayTitle in service-title.ts; stored titles and original_title stay untouched so syncs and translations keep working.
+- Least privilege: anon has no table or function access; services, categories and store_settings are admin-read only, and getCatalog/checkServiceLive read them with the privileged client and strip cost, margins, supplier ids and rates (publicService/publicSettings) so supplier cost never reaches the browser. New tables/functions get explicit grants (default privileges are revoked).

@@ -44,9 +44,10 @@ const errMsg = (e: unknown, fallback: string) => (e instanceof Error ? e.message
 
 function Admin() {
   const { data } = useSuspenseQuery(adminQuery);
-  const { data: { settings } } = useSuspenseQuery(catalogQuery);
+  const { data: { settings: publicSettings } } = useSuspenseQuery(catalogQuery);
   const [tab, setTab] = useState<Tab>('resumo');
   if (!data.allowed) return <div className="site-container page-section empty-state"><ShieldCheck /><h2>Acesso restrito</h2><p>Esta área é exclusiva do administrador da loja.</p></div>;
+  const settings = data.settings ?? publicSettings;
   const pendingTopups = data.topups.filter(t => t.status === 'em_analise' || t.status === 'aguardando_pagamento').length;
   const pendingOrders = data.orders.filter(o => o.status === 'em_analise').length;
   return <>
