@@ -26,7 +26,7 @@ describe("Regras da loja", () => {
     expect(settings.demo_mode).toBe(true);
     expect(settings.pix_key).toBe('CHAVE-PIX-TESTE');
     expect(settings.usd_rate).toBe(6);
-    expect(settings.default_margin_pct).toBe(25);
+    expect(settings.default_margin_pct).toBe(30);
   });
 
   it("preserva as configurações existentes em vez de substituir pelo padrão", () => {
