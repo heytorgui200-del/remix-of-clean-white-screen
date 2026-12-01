@@ -1,3 +1,4 @@
+import { BrandLoader } from '@/components/store/brand-loader';
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
@@ -136,7 +137,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <AuthProvider>
-        <Suspense fallback={<div className="site-container page-section" role="status">Carregando a QuebrouFRP…</div>}>
+        <Suspense fallback={<BrandLoader />}>
           {pathname === '/auth' ? <Outlet /> : <StoreShell><Outlet /></StoreShell>}
         </Suspense>
         <Toaster />
