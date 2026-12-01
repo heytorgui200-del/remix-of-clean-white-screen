@@ -19,12 +19,11 @@ O PIX com centavos únicos sai do plano, porque a confirmação automática já 
 ## Detalhes técnicos
 - Tabela `pix_charges` (id da AbacatePay, user_id, valor em centavos, bônus, status, credited_at e um order_intent opcional com service_id e campos). RLS: cada dono lê as suas cobranças e o admin lê todas. Ninguém escreve pelo navegador.
 - `abacatepay.server.ts`: `POST /v1/pixQrCode/create` (valor em centavos, expiresIn, metadata.externalId) e `GET /v1/pixQrCode/check`. A chave fica no segredo `ABACATEPAY_API_KEY`.
-- Rota pública `src/routes/api/public/webhooks/abacatepay.ts`: confere o segredo do webhook (`ABACATEPAY_WEBHOOK_SECRET`) e a assinatura conforme a documentação, consulta `/check` e chama a RPC `credit_pix_charge`. Essa RPC usa `FOR UPDATE`, é idempotente, credita a carteira com o bônus e, se houver order_intent, cria o pedido pela RPC de pedido que já existe e dispara o envio.
+- Rota pública `src/routes/api/public/webhooks/abacatepay.ts`: confere `X-Webhook-Secret` / `?webhookSecret=` contra `ABACATEPAY_WEBHOOK_SECRET` (comparação segura) e a assinatura `X-Webhook-Signature` do corpo bruto (HMAC com a chave pública da AbacatePay, conforme a página Segurança dos webhooks), consulta `/check` e chama a RPC `credit_pix_charge`. Essa RPC usa `FOR UPDATE`, é idempotente, credita a carteira com o bônus e, se houver order_intent, cria o pedido pela RPC de pedido que já existe e dispara o envio.
 - Depois que o cliente paga, a janela consulta a própria cobrança a cada 3 segundos.
 - Bônus em `store_settings.topup_bonus` (JSON com faixas). A regra vai para uma função pura com testes.
 - Cobertura: função de admin que soma as carteiras e busca o saldo nas duas APIs, convertendo pela cotação já configurada.
 - O fluxo manual de comprovante continua como reserva.
 
 ## Depende de você
-- A documentação de webhooks que você tem, para confirmar o formato da assinatura.
-- A chave da API e o segredo do webhook, pedidos em um campo seguro depois que a URL do webhook estiver pronta.
+- A chave da API e o segredo do webhook, pedidos em um campo seguro depois que a URL do webhook estiver pronta. Você cadastra essa URL e o secret no painel da AbacatePay.
