@@ -53,7 +53,6 @@ use the editor.
 - Provider 2 (DHRU Fusion at PROVIDER2_API_URL/api/index.php) ids are stored with a "p2:" prefix and its order fields come from the API's CUSTOM/Requires.Custom metadata; GSM Global ids stay unprefixed because the catalog guide map and existing orders key on them.
 - Service images: services.image_url wins over the automatic brand logo from service-image.ts; admin uploads go to the private service-images bucket (admin-only policy) and store a 10-year signed URL, because public buckets are blocked in this workspace.
 - Rentals never ask a contact (inferFields returns [] unless it is an own-account recharge) and serviceFields drops stored contact fields, since API access is delivered on the order page.
-- Admin services table becomes cards on mobile purely via CSS (.admin-services) to avoid SSR mismatch.
 - serviceFields: API-provided fields win; otherwise rentals ask nothing (access is delivered on the order page), credits ask the tool account, the rest ask IMEI/serial.
 
 - PIX top-ups go only through AbacatePay in abacatepay.server.ts; the wallet is credited solely by the service-role credit_pix_charge RPC after the provider v2 /transparents/check reports PAID (from the verified webhook or owner polling), so a forged request can never add balance.
@@ -63,3 +62,4 @@ use the editor.
 - Least privilege: anon has no table or function access; services, categories and store_settings are admin-read only, and getCatalog/checkServiceLive read them with the privileged client and strip cost, margins, supplier ids and rates (publicService/publicSettings) so supplier cost never reaches the browser. New tables/functions get explicit grants (default privileges are revoked).
 - Role checks bind to the caller (or service role); PIX creation uses server-only per-user database leases and rolling attempts because process-local locks cannot coordinate concurrent requests.
 - Wallet ledger entries are immutable and order debits/refunds have unique keys; uncertain supplier submissions require confirmed reconciliation before refunds.
+- Support = tickets (support.functions.ts, RLS owner-or-admin, message is_admin must equal has_role); never show the owner's WhatsApp.

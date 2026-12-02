@@ -2,7 +2,7 @@ import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react
 import { createFileRoute } from '@tanstack/react-router';
 import { useSuspenseQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { ClipboardList, Boxes, SlidersHorizontal, Save, Pencil, ShieldCheck, Wallet, LayoutDashboard, Users, History, RefreshCw, Calculator, Send, Undo2, Ban, CheckCircle2, Languages, FolderTree } from 'lucide-react';
+import { ClipboardList, Boxes, SlidersHorizontal, Save, Pencil, ShieldCheck, Wallet, LayoutDashboard, Users, History, RefreshCw, Calculator, Send, Undo2, Ban, CheckCircle2, Languages, FolderTree, Headphones } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { adminQuery, catalogQuery } from '@/lib/store.queries';
 import { saveTopupBonus } from '@/lib/pix.functions';
@@ -14,8 +14,9 @@ import { ServiceThumb } from '@/components/store/service-thumb';
 import { uploadServiceImage } from '@/lib/service-image-upload';
 import { topupStatusLabels, money, pageHead, statusLabels, orderStatuses, type WalletTopup, type Order, type Service, type StoreSettings } from '@/lib/store';
 import { supabase } from '@/integrations/supabase/client';
+import { SupportTickets } from '@/components/store/support-tickets';
 
-type Tab = 'resumo' | 'pedidos' | 'recargas' | 'clientes' | 'servicos' | 'categorias' | 'ajustes' | 'registro';
+type Tab = 'resumo' | 'pedidos' | 'recargas' | 'clientes' | 'servicos' | 'categorias' | 'ajustes' | 'registro' | 'suporte';
 type AdminData = Extract<Awaited<ReturnType<typeof adminQuery.queryFn & {}>>, { allowed: true }>;
 type Customer = AdminData['customers'][number];
 type AuditRow = AdminData['audit'][number];
@@ -27,6 +28,7 @@ const tabs: { id: Tab; label: string; icon: typeof ClipboardList }[] = [
   { id: 'servicos', label: 'Serviços', icon: Boxes },
   { id: 'categorias', label: 'Categorias', icon: FolderTree },
   { id: 'ajustes', label: 'Configurações', icon: SlidersHorizontal },
+  { id: 'suporte', label: 'Suporte', icon: Headphones },
   { id: 'registro', label: 'Registro', icon: History },
 ];
 
@@ -65,6 +67,7 @@ function Admin() {
       {tab === 'categorias' && <CategoriesPanel categories={data.categories} services={data.services} />}
       {tab === 'ajustes' && <SettingsPanel settings={settings} gsm={data.gsm} p2={data.p2} runs={data.syncRuns} />}
       {tab === 'registro' && <AuditPanel audit={data.audit} />}
+      {tab === 'suporte' && <section className="admin-panel"><SupportTickets admin /></section>}
     </div>
   </>;
 }
